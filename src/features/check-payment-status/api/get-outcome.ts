@@ -1,30 +1,22 @@
 import "server-only";
 import { recallPayment } from "@/entities/payment";
 import { getSession } from "@/entities/session";
-import { getPayment } from "@/shared/api/payments";
-import type { ProviderPayment } from "@/shared/api/payments";
+import { getPaymentState } from "@/shared/api/payments";
 import { paymentsConfig } from "@/shared/config/env";
 import type { PaymentOutcome } from "../model/types";
 
-function toOutcome(payment: ProviderPayment): PaymentOutcome {
-  if (payment.status === "succeeded" && payment.paid) return "paid";
-  if (payment.status === "canceled") return "canceled";
-  return "pending";
-}
-
 export async function getPaymentOutcome(): Promise<PaymentOutcome> {
   const session = await getSession();
-  const paymentId = await recallPayment();
-  if (!session || !paymentId) return "unknown";
+  if (!session) return "unknown";
+
+  const paymentId = await recallPayment(session.uuid);
+  if (!paymentId) return "unknown";
 
   try {
     const credentials = paymentsConfig();
-    if (!credentials) return "unknown";
+    if (!credentials || credentials.testMode) return "unknown";
 
-    const payment = await getPayment(credentials, paymentId);
-    if (payment.metadata?.playerUuid !== session.uuid) return "unknown";
-
-    return toOutcome(payment);
+    return await getPaymentState(credentials, paymentId);
   } catch (error) {
     console.error("Failed to read the payment status", error);
     return "unknown";

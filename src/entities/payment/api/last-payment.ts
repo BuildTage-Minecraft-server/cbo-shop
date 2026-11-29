@@ -3,10 +3,12 @@ import { cookies } from "next/headers";
 
 const COOKIE_NAME = "cbo_last_payment";
 const MAX_AGE_SECONDS = 60 * 60 * 24;
+const SEPARATOR = ":";
+const PAYMENT_ID_PATTERN = /^\d+$/;
 
-export async function rememberPayment(paymentId: string): Promise<void> {
+export async function rememberPayment(paymentId: string, playerUuid: string): Promise<void> {
   const store = await cookies();
-  store.set(COOKIE_NAME, paymentId, {
+  store.set(COOKIE_NAME, `${paymentId}${SEPARATOR}${playerUuid}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -15,7 +17,12 @@ export async function rememberPayment(paymentId: string): Promise<void> {
   });
 }
 
-export async function recallPayment(): Promise<string | null> {
+export async function recallPayment(playerUuid: string): Promise<string | null> {
   const store = await cookies();
-  return store.get(COOKIE_NAME)?.value ?? null;
+  const value = store.get(COOKIE_NAME)?.value;
+  if (!value) return null;
+
+  const [paymentId, owner] = value.split(SEPARATOR);
+  if (!paymentId || !PAYMENT_ID_PATTERN.test(paymentId) || owner !== playerUuid) return null;
+  return paymentId;
 }

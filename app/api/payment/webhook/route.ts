@@ -1,1 +1,1 @@
-export { POST } from "@/app/api-routes/payment-webhook";
+export { GET, POST } from "@/app/api-routes/payment-webhook";

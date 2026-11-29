@@ -1,17 +1,15 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { findPack } from "@/entities/currency-pack";
 import { attributeReferral } from "@/entities/partner";
 import { rememberPayment } from "@/entities/payment";
 import { getSession } from "@/entities/session";
-import { createPayment } from "@/shared/api/payments";
+import { createCheckout } from "@/shared/api/payments";
+import type { Checkout } from "@/shared/api/payments";
 import { routes, siteConfig } from "@/shared/config";
 import { paymentsConfig } from "@/shared/config/env";
-import { siteUrl } from "@/shared/config/site-url";
-import { formatNumber } from "@/shared/lib";
 import type { BuyState } from "../model/state";
 
 const schema = z.object({ packId: z.string().min(1) });
@@ -30,32 +28,23 @@ export async function createPaymentAction(_previous: BuyState, formData: FormDat
 
   await attributeReferral(session.uuid);
 
-  let paymentId: string | undefined;
-  let confirmationUrl: string | undefined;
-  try {
-    const credentials = paymentsConfig();
-    if (!credentials) {
-      return { error: "Приём платежей ещё подключается. Попробуйте позже." };
-    }
+  const credentials = paymentsConfig();
+  if (!credentials) {
+    return { error: "Приём платежей ещё подключается. Попробуйте позже." };
+  }
 
-    const payment = await createPayment(credentials, {
+  let checkout: Checkout;
+  try {
+    checkout = createCheckout(credentials, {
       amountRub: pack.priceRub,
-      description: `${siteConfig.name}: игровая валюта, ${formatNumber(pack.amount)} ед., аккаунт ${session.name}`,
-      returnUrl: `${siteUrl()}${routes.paymentResult}`,
-      idempotenceKey: randomUUID(),
-      metadata: { playerUuid: session.uuid, playerName: session.name, packId: pack.id },
+      description: `${siteConfig.name}: игровая валюта, ${pack.amount} ед., аккаунт ${session.name}`,
+      fields: { player: session.uuid, pack: pack.id },
     });
-    paymentId = payment.id;
-    confirmationUrl = payment.confirmation?.confirmation_url;
   } catch (error) {
     console.error("Failed to create a payment", error);
     return { error: "Не удалось создать платёж. Попробуйте ещё раз чуть позже." };
   }
 
-  if (!paymentId || !confirmationUrl) {
-    return { error: "Платёжная система не вернула ссылку на оплату. Попробуйте ещё раз." };
-  }
-
-  await rememberPayment(paymentId);
-  redirect(confirmationUrl);
+  await rememberPayment(checkout.invoiceId, session.uuid);
+  redirect(checkout.url);
 }
