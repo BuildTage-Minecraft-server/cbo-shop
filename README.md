@@ -38,7 +38,7 @@ The project follows [Feature-Sliced Design](https://feature-sliced.design). Next
 | --- | --- |
 | `app` | root layout, global styles, API route handlers |
 | `pages` | home, shop, login, register, partner, delivery, offer, privacy, contacts, payment-result, not-found |
-| `widgets` | header, footer, hero, game-features, modes-preview, game-loop, feature-showcase, custom-play, shops-preview, screens-reel, server-mods, join-guide, pack-showcase, how-it-works, faq, legal-document, partner-intro, partner-dashboard |
+| `widgets` | header, footer, hero, game-features, modes-preview, game-loop, feature-showcase, custom-play, shops-preview, server-mods, join-guide, pack-showcase, how-it-works, faq, legal-document, partner-intro, partner-dashboard |
 | `features` | sign-in, sign-up, download-launcher, buy-currency, check-payment-status, confirm-payment, become-partner, request-payout, track-referral, process-payouts |
 | `entities` | currency-pack, launcher, payment, session, partner |
 | `shared` | config, lib, ui, assets, api clients (auth server, payments, game server, database) |
@@ -228,7 +228,6 @@ Every picture on the landing page is a slot filled from `public/screens`. Drop a
 | `hero.webp` | Main frame next to the headline |
 | `modes/team.webp`, `capture.webp`, `ffa.webp` | Top of the three mode cards |
 | `features/loadout.webp`, `progress.webp` | The two feature sections |
-| `gallery/*` | Screenshot grid with a lightbox, any number of files, sorted by name |
 | `shops/coin.webp`, `donat.webp` | The two shop cards |
 
-A missing file leaves a labelled placeholder. The exact file path is printed on the placeholder in `next dev`. In the gallery, a multiple of three images (3, 6, 9) gives the cleanest layout.
+A missing file leaves a labelled placeholder. The exact file path is printed on the placeholder in `next dev`.

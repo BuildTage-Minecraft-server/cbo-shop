@@ -4,7 +4,6 @@ import { GameLoop } from "@/widgets/game-loop";
 import { Hero } from "@/widgets/hero";
 import { JoinGuide } from "@/widgets/join-guide";
 import { ModesPreview } from "@/widgets/modes-preview";
-import { ScreensReel } from "@/widgets/screens-reel";
 import { ShopsPreview } from "@/widgets/shops-preview";
 
 export function HomePage() {
@@ -15,7 +14,6 @@ export function HomePage() {
       <GameLoop />
       <ModesPreview />
       <FeatureShowcase />
-      <ScreensReel />
       <JoinGuide />
       <ShopsPreview />
     </>

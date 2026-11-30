@@ -1,5 +1,5 @@
 import "server-only";
-import { access, readdir } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import path from "node:path";
 
 const ROOT = path.join(process.cwd(), "public", "screens");
@@ -19,18 +19,4 @@ export async function findScreen(slot: string): Promise<string | null> {
   }
 
   return null;
-}
-
-export async function listScreens(folder: string): Promise<string[]> {
-  if (!SAFE_SLOT.test(folder) || folder.includes("..")) return [];
-
-  try {
-    const names = await readdir(path.join(ROOT, folder));
-    return names
-      .filter((name) => EXTENSIONS.includes(path.extname(name).toLowerCase()))
-      .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
-      .map((name) => `/screens/${folder}/${name}`);
-  } catch {
-    return [];
-  }
 }
