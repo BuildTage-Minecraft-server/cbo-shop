@@ -1,6 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { AccountRegisterError, registerAccount } from "@/shared/api/auth-server";
+import { clientAddress } from "@/shared/lib/client-ip";
+import { registrationAttempts, registrationsCreated } from "../lib/limits";
 import { proofOfWorkBits, proofOfWorkKey } from "../lib/pow-config";
 import { verifyProof } from "../lib/proof-of-work";
 import { passwordSchema, usernameSchema } from "../lib/rules";
@@ -35,7 +37,17 @@ export async function handleAccountRegistration(request: Request): Promise<Respo
       }
     }
 
-    await registerAccount(username, password);
+    const address = clientAddress(request.headers);
+    if (!registrationAttempts.take(address) || !registrationsCreated.take(address)) {
+      return codeReply(429, "rateLimited");
+    }
+
+    try {
+      await registerAccount(username, password);
+    } catch (error) {
+      registrationsCreated.refund(address);
+      throw error;
+    }
     return codeReply(201, "ok");
   } catch (error) {
     if (error instanceof AccountRegisterError) {

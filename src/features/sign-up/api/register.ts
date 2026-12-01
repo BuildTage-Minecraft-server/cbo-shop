@@ -1,11 +1,14 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { attributeReferral } from "@/entities/partner";
 import { createSession } from "@/entities/session";
 import { authenticateAccount, AccountRegisterError, registerAccount } from "@/shared/api/auth-server";
 import { gameServer, routes } from "@/shared/config";
 import { safeInternalPath } from "@/shared/lib";
+import { clientAddress } from "@/shared/lib/client-ip";
+import { registrationAttempts, registrationsCreated } from "../lib/limits";
 import type { RegisterState } from "../model/state";
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,16}$/;
@@ -36,9 +39,15 @@ export async function registerAction(_previous: RegisterState, formData: FormDat
     return { error: "Пароли не совпадают.", username };
   }
 
+  const address = clientAddress(await headers());
+  if (!registrationAttempts.take(address) || !registrationsCreated.take(address)) {
+    return { error: "Слишком много попыток. Подождите немного и повторите.", username };
+  }
+
   try {
     await registerAccount(username, password);
   } catch (error) {
+    registrationsCreated.refund(address);
     if (error instanceof AccountRegisterError) {
       if (error.kind === "username-taken") {
         return { error: "Этот ник уже занят. Выберите другой.", username };

@@ -39,4 +39,13 @@ create table if not exists payouts (
 );
 
 create index if not exists payouts_partner_idx on payouts (partner_id);
+
+create table if not exists processed_payments (
+  payment_id text primary key,
+  player_uuid text not null,
+  payment_kopecks integer not null,
+  status text not null default 'processing' check (status in ('processing', 'credited')),
+  claimed_at timestamptz not null default now(),
+  credited_at timestamptz
+);
 `;

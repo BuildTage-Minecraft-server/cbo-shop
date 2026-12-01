@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { attributeReferral } from "@/entities/partner";
@@ -7,6 +8,8 @@ import { createSession } from "@/entities/session";
 import { authenticateAccount, AuthError } from "@/shared/api/auth-server";
 import { routes } from "@/shared/config";
 import { safeInternalPath } from "@/shared/lib";
+import { clientAddress } from "@/shared/lib/client-ip";
+import { loginAttempts } from "../lib/limits";
 import type { LoginState } from "../model/state";
 
 const schema = z.object({
@@ -28,8 +31,14 @@ export async function loginAction(_previous: LoginState, formData: FormData): Pr
     return { error: "Введите ник и пароль.", username };
   }
 
+  const address = clientAddress(await headers());
+  if (!loginAttempts.take(address)) {
+    return { error: "Слишком много попыток входа. Подождите немного и повторите.", username };
+  }
+
   try {
     const player = await authenticateAccount(parsed.data.username, parsed.data.password);
+    loginAttempts.refund(address);
     await createSession(player);
     await attributeReferral(player.uuid);
   } catch (error) {
