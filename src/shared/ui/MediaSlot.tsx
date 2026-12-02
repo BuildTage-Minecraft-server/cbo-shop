@@ -36,6 +36,8 @@ export async function MediaSlot({
     );
   }
 
+  if (!isDev) return null;
+
   return (
     <div
       role="img"
@@ -49,7 +51,7 @@ export async function MediaSlot({
     >
       <PixelIcon name="target" scale={3} className="text-line-strong" />
       <span className="px-4 text-center font-display text-lg uppercase tracking-wider text-muted">{label}</span>
-      {isDev ? <code className="px-4 text-center text-xs text-accent">public/screens/{slot}.webp</code> : null}
+      <code className="px-4 text-center text-xs text-accent">public/screens/{slot}.webp</code>
     </div>
   );
 }

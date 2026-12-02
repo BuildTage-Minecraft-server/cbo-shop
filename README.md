@@ -9,7 +9,7 @@ Live: https://shop.nekrasovdev.space
 ## Features
 
 - Account registration on the site itself: the form creates the account on the auth server through its admin API and signs the player in.
-- A small JSON endpoint, `POST /api/account/register`, that lets the game launcher create accounts through the same admin API. It requires a stateless, HMAC-signed proof of work by default (`ACCOUNT_REGISTER_POW_BITS`, 20 bits), so automated signups cost the sender CPU time while verification costs the server one hash. Both signup entry points and the sign-in form are rate limited per client address.
+- A small JSON endpoint, `POST /api/account/register`, that lets the game launcher create accounts through the same admin API. It can require a stateless, HMAC-signed proof of work (`ACCOUNT_REGISTER_POW_BITS`), so automated signups cost the sender CPU time while verification costs the server one hash.
 - Server landing page: game modes and features, screenshots, one-click launcher download and a three-step join guide.
 - Launcher download: the site reads the electron-updater manifests published next to the launcher builds (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`), picks the newest build for each platform and links straight to the installer. The visitor's system is detected from the user agent on the server and refined in the browser through client hints, so the button already says "Download for Windows", "macOS" or "Linux". Manifests are cached for five minutes, and the last known builds are kept if the CDN is briefly unreachable.
 - Sign-in with the same account the player uses in the launcher. Passwords are forwarded to the auth server and discarded, the session is a signed `httpOnly` cookie.
@@ -27,7 +27,7 @@ Live: https://shop.nekrasovdev.space
 - Next.js 16 (App Router, Server Actions), React 19, TypeScript
 - Tailwind CSS 4 with a small component layer (plain CSS in `src/app/styles/globals.css`)
 - Zod for environment and input validation, jose for session tokens
-- PostgreSQL through `pg`, used by the referral program and the payment ledger (the rest of the site is stateless)
+- PostgreSQL through `pg`, used only by the referral program (the rest of the site is stateless)
 - Docker, Docker Compose and a self-hosted GitHub Actions runner for deployment
 
 ## Architecture
@@ -38,7 +38,7 @@ The project follows [Feature-Sliced Design](https://feature-sliced.design). Next
 | --- | --- |
 | `app` | root layout, global styles, API route handlers |
 | `pages` | home, shop, login, register, partner, delivery, offer, privacy, contacts, payment-result, not-found |
-| `widgets` | header, footer, hero, game-features, modes-preview, game-loop, feature-showcase, custom-play, shops-preview, server-mods, join-guide, pack-showcase, how-it-works, faq, legal-document, partner-intro, partner-dashboard |
+| `widgets` | header, footer, hero, game-features, modes-preview, game-loop, feature-showcase, shops-preview, server-mods, join-guide, pack-showcase, how-it-works, faq, legal-document, partner-intro, partner-dashboard |
 | `features` | sign-in, sign-up, download-launcher, buy-currency, check-payment-status, confirm-payment, become-partner, request-payout, track-referral, process-payouts |
 | `entities` | currency-pack, launcher, payment, session, partner |
 | `shared` | config, lib, ui, assets, api clients (auth server, payments, game server, database) |
@@ -75,14 +75,11 @@ sequenceDiagram
     S-->>P: redirect to the Robokassa payment page
     R->>S: POST /api/payment/webhook (ResultURL, signed with Password #2)
     S->>S: Verify the signature, then the amount and the pack against the catalog
-    S->>S: Claim the invoice id in the ledger
     S->>G: POST /credits (Idempotency-Key = invoice id)
     S-->>R: OK followed by the invoice id
 ```
 
-The invoice id is a random integer generated per checkout, and the buyer and the pack travel inside the signed request as `Shp_` custom fields next to the signed amount, so the shop needs no table of pending payments. The webhook only trusts a request whose signature matches: the hash covers the amount, the invoice id and the custom fields together with Password #2, which only the shop and Robokassa know, and it is compared in constant time. The amount is then checked against the catalog price before crediting. A failed credit answers with a non-2xx status instead of `OK<InvId>`, so the notification is not acknowledged.
-
-A POST body is capped at 16 KiB. Every invoice id is claimed in the `processed_payments` table before crediting, so a replayed or concurrent notification, including a signed GET URL recovered from proxy logs, cannot credit the same invoice twice. A claim that never completed expires after two minutes and a failed credit releases it, so the provider retries still succeed, while a request that finds a claim in progress gets a 503 and the provider asks again later. Without `DATABASE_URL` the ledger is skipped and idempotency relies on the game server alone.
+The invoice id is a random integer generated per checkout, and the buyer and the pack travel inside the signed request as `Shp_` custom fields next to the signed amount, so the shop needs no payment table. The webhook only trusts a request whose signature matches: the hash covers the amount, the invoice id and the custom fields together with Password #2, which only the shop and Robokassa know, and it is compared in constant time. The amount is then checked against the catalog price before crediting. A failed credit answers with a non-2xx status instead of `OK<InvId>`, so the notification is not acknowledged.
 
 Robokassa returns the buyer to `/payment/result` through both SuccessURL and FailURL, so the redirect itself proves nothing. The invoice id and the player are kept in a short-lived `httpOnly` cookie, and the result page asks Robokassa (`OpStateExt`) for the actual state before choosing between the paid, pending, canceled and unknown states. That method cannot see test payments, so in test mode the page shows the neutral state.
 
@@ -93,10 +90,9 @@ Robokassa returns the buyer to `/payment/result` through both SuccessURL and Fai
 | `SESSION_SECRET` | yes | Random string, at least 32 characters, used to sign sessions |
 | `DRASL_URL` | yes | Base URL of the auth server, including a path prefix if it has one |
 | `DRASL_ADMIN_TOKEN` | for registration | API token of an admin account on the auth server. Without it the register page links to the auth server web form instead |
-| `ACCOUNT_REGISTER_POW_BITS` | no | Leading zero bits of the proof of work required by the launcher registration endpoint, 0 to 26. Defaults to `20`, `0` turns it off |
 | `POSTGRES_PASSWORD` | Docker | Password of the bundled PostgreSQL container. Compose builds `DATABASE_URL` from it |
 | `PROXY_NETWORK` | no | Docker network shared with the reverse proxy, defaults to `cbo_default` |
-| `DATABASE_URL` | for referrals and ledger | PostgreSQL connection string, used by the referral program and the payment ledger. Without it the referral program is switched off and its links are hidden, and replayed payment notifications are not tracked locally |
+| `DATABASE_URL` | for referrals | PostgreSQL connection string. Without it the referral program is switched off and its links are hidden |
 | `PARTNER_ADMIN_TOKEN` | for payouts | Bearer token (16+ characters) for the payout administration endpoint. Without it the endpoint answers 404 |
 | `PARTNER_COMMISSION_PERCENT` | no | Default creator share of each payment, 1 to 50, defaults to `10`. Fixed per creator at sign-up |
 | `PARTNER_HOLD_DAYS` | no | Optional days before a commission becomes payable, 0 to 90. Defaults to `0`, so commissions are payable immediately |
@@ -125,7 +121,7 @@ Seller details are read from the environment, so personal data never lands in th
 
 ## Account registration
 
-Only admin API tokens can create users on the auth server, so the shop calls its users endpoint with the token from `DRASL_ADMIN_TOKEN`, then signs the player in through the same endpoint used for login. The token never leaves the server. Use a dedicated admin account for it and rotate the token if it leaks. The form has a honeypot field, the launcher endpoint requires a proof of work, and both signup entry points are rate limited per client address (IPv6 clients are grouped by /64), as is the sign-in form. The address is the last `X-Forwarded-For` entry, so the app must only be reachable through the reverse proxy. The auth server validates the username and password rules.
+Only admin API tokens can create users on the auth server, so the shop calls its users endpoint with the token from `DRASL_ADMIN_TOKEN`, then signs the player in through the same endpoint used for login. The token never leaves the server. Use a dedicated admin account for it and rotate the token if it leaks. The form has a honeypot field, and the auth server validates the username and password rules.
 
 ## Game server contract
 
@@ -186,7 +182,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Useful scripts: `npm run build`, `npm run start`, `npm run typecheck`. The project needs Node.js 22.23.4 or newer.
+Useful scripts: `npm run build`, `npm run start`, `npm run typecheck`.
 
 ## Deployment
 
@@ -200,21 +196,17 @@ The site runs on your own server as two containers, the Next.js app (standalone 
 
 ```caddyfile
 shop.example.com {
-    request_body /api/payment/webhook {
-        max_size 16KB
-    }
-
     reverse_proxy cbo-shop:3000
 }
 ```
 
-4. In the Robokassa technical settings of the shop set the Result URL to `https://<your-domain>/api/payment/webhook` with the POST method (GET is accepted too), set both the Success URL and the Fail URL to `https://<your-domain>/payment/result`, and select the same hash algorithm as `PAYMENT_HASH_ALGORITHM`. If incoming requests are filtered, allow the Robokassa notification addresses `185.59.216.65` and `185.59.217.65`. The proxy block above caps the webhook body at 16 KB.
+4. In the Robokassa technical settings of the shop set the Result URL to `https://<your-domain>/api/payment/webhook` with the POST method (GET is accepted too), set both the Success URL and the Fail URL to `https://<your-domain>/payment/result`, and select the same hash algorithm as `PAYMENT_HASH_ALGORITHM`. If incoming requests are filtered, allow the Robokassa notification addresses `185.59.216.65` and `185.59.217.65`.
 
 **CI/CD**
 
-Every push to `main` runs `.github/workflows/deploy.yml` on the runner: it builds the Docker image with `--pull` so the Node.js base image is never stale, copies the compose file to `~/cbo-shop`, pulls the PostgreSQL image and runs `docker compose up -d --wait`. The job fails if the app does not become healthy. Old images and build cache are pruned at the end of each run. The workflow has no `pull_request` trigger on purpose, so code from forks never reaches the runner, and the workflow token is limited to `contents: read`.
+Every push to `main` runs `.github/workflows/deploy.yml` on the runner: it builds the Docker image, copies the compose file to `~/cbo-shop` and runs `docker compose up -d --wait`. The job fails if the app does not become healthy. Old images and build cache are pruned at the end of each run. The workflow has no `pull_request` trigger on purpose, so code from forks never reaches the runner.
 
-To deploy by hand, run `docker build --pull -t cbo-shop:latest .` and `docker compose up -d` in the project directory.
+To deploy by hand, run `docker build -t cbo-shop:latest .` and `docker compose up -d` in the project directory.
 
 ## Security notes
 
@@ -226,8 +218,6 @@ To deploy by hand, run `docker build --pull -t cbo-shop:latest .` and `docker co
 - The result webhook rejects any request whose signature does not match and compares signatures in constant time.
 - The payout endpoint compares the bearer token in constant time and is disabled unless a token is configured.
 - All referral queries are parameterised, and the referral cookie value is validated before it reaches the database.
-- The result webhook caps a POST body at 16 KiB and claims each invoice id in a ledger before crediting, so replays and concurrent deliveries cannot credit the same payment twice.
-- Sign-up and sign-in are rate limited per client address, and the launcher registration endpoint requires a proof of work by default.
 
 ## Screenshots
 
@@ -236,8 +226,8 @@ Every picture on the landing page is a slot filled from `public/screens`. Drop a
 | Path | Where it appears |
 | --- | --- |
 | `hero.webp` | Main frame next to the headline |
-| `modes/team.webp`, `capture.webp`, `ffa.webp` | Top of the three mode cards |
+| `modes/team.webp`, `capture.webp`, `ffa.webp`, `pve.webp`, `zombies.webp` | Top of the five mode cards |
 | `features/loadout.webp`, `progress.webp` | The two feature sections |
 | `shops/coin.webp`, `donat.webp` | The two shop cards |
 
-A missing file leaves a labelled placeholder. The exact file path is printed on the placeholder in `next dev`.
+A missing file is not rendered in production, so the page never ships an empty frame. In `next dev` it leaves a labelled placeholder with the exact file path printed on it.

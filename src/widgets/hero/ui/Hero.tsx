@@ -1,16 +1,23 @@
 import { getLauncherDownloads } from "@/entities/launcher";
 import { DownloadButton, getInitialPlatform, hasDownloads } from "@/features/download-launcher";
 import { gameServer, routes, siteConfig } from "@/shared/config";
+import { findScreen } from "@/shared/lib/screens";
 import { ButtonLink, Container, CopyField } from "@/shared/ui";
 import { MediaSlot } from "@/shared/ui/MediaSlot";
 
 const perks = ["Всё устанавливается автоматически", "Регистрация прямо в лаунчере", "Лаунчер сам заходит на сервер"] as const;
 const badges = [gameServer.platform, "Windows, macOS, Linux"] as const;
+const isDev = process.env.NODE_ENV === "development";
 
 export async function Hero() {
   const { launcherNote, address } = gameServer;
-  const [downloads, initialPlatform] = await Promise.all([getLauncherDownloads(), getInitialPlatform()]);
+  const [downloads, initialPlatform, heroScreen] = await Promise.all([
+    getLauncherDownloads(),
+    getInitialPlatform(),
+    findScreen("hero"),
+  ]);
   const canDownload = hasDownloads(downloads);
+  const showMedia = heroScreen !== null || isDev;
 
   return (
     <section className="hero-bg relative overflow-hidden">
@@ -71,16 +78,18 @@ export async function Hero() {
           ) : null}
         </div>
 
-        <div className="motion-float relative">
-          <div aria-hidden="true" className="absolute -inset-6 -z-10 bg-gradient-to-tr from-brand/25 via-transparent to-accent/20 blur-3xl" />
-          <MediaSlot
-            slot="hero"
-            alt={`Игра ${siteConfig.name}: тактический PvP-шутер в Minecraft`}
-            label="Главный кадр: бой или лобби"
-            sizes="(min-width: 768px) 640px, 100vw"
-            priority
-          />
-        </div>
+        {showMedia ? (
+          <div className="motion-float relative">
+            <div aria-hidden="true" className="absolute -inset-6 -z-10 bg-gradient-to-tr from-brand/25 via-transparent to-accent/20 blur-3xl" />
+            <MediaSlot
+              slot="hero"
+              alt={`Игра ${siteConfig.name}: тактический PvP-шутер в Minecraft`}
+              label="Главный кадр: бой или лобби"
+              sizes="(min-width: 768px) 640px, 100vw"
+              priority
+            />
+          </div>
+        ) : null}
       </Container>
     </section>
   );

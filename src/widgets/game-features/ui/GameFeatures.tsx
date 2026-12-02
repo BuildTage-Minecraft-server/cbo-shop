@@ -1,7 +1,7 @@
 import { Container } from "@/shared/ui";
 
 const stats = [
-  { value: "3", label: "режима боя" },
+  { value: "5", label: "режимов боя" },
   { value: "100", label: "уровней развития" },
   { value: "21", label: "звание, от «Новобранца» до «Легенды»" },
   { value: "600+", label: "скинов оружия" },
