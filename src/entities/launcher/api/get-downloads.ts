@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { gameServer } from "@/shared/config";
 import { classifyFile, compareVersions, parseManifest } from "../lib/parse-manifest";
+import { probeInstaller, seriesInstaller } from "../lib/series";
 import type { Manifest } from "../lib/parse-manifest";
 import type { LauncherBuild, LauncherDownloads, LauncherPlatform } from "../model/types";
 
@@ -41,6 +42,17 @@ function toBuilds(baseUrl: string, manifest: Manifest): LauncherBuild[] {
   });
 }
 
+async function toSeriesBuild(baseUrl: string, build: LauncherBuild): Promise<LauncherBuild> {
+  const series = seriesInstaller(build.fileName, build.version);
+  if (!series) return build;
+
+  const url = `${baseUrl}${encodeURIComponent(series.fileName)}`;
+  const probe = await probeInstaller(url);
+  if (!probe.exists) return build;
+
+  return { ...build, version: series.version, fileName: series.fileName, url, size: probe.size };
+}
+
 export const getLauncherDownloads = cache(async (): Promise<LauncherDownloads> => {
   const baseUrl = `${gameServer.launcherCdnUrl}/`;
   const manifests = await Promise.all(MANIFESTS.map((name) => loadManifest(baseUrl, name)));
@@ -53,10 +65,11 @@ export const getLauncherDownloads = cache(async (): Promise<LauncherDownloads> =
     }
   }
 
-  const builds = PLATFORM_ORDER.flatMap((platform) => {
+  const latest = PLATFORM_ORDER.flatMap((platform) => {
     const build = lastKnown.get(platform);
     return build ? [build] : [];
   });
+  const builds = await Promise.all(latest.map((build) => toSeriesBuild(baseUrl, build)));
 
   return { builds, fallbackUrl: gameServer.launcherUrl };
 });
