@@ -1,4 +1,10 @@
+export { AdminApiError } from "./admin-request";
+export type { AdminApiErrorKind } from "./admin-request";
 export { authenticateAccount, AuthError } from "./authenticate";
 export type { AuthErrorKind, AccountPlayer } from "./authenticate";
+export { changeAccountPassword, PasswordChangeError } from "./password";
+export type { PasswordChangeErrorKind } from "./password";
+export { getPlayer, removePlayerSkin, updatePlayerSkin } from "./player";
+export type { PlayerAccount } from "./player";
 export { AccountRegisterError, registerAccount } from "./register";
 export type { AccountRegisterErrorKind } from "./register";

@@ -13,6 +13,7 @@ Live: https://shop.nekrasovdev.space
 - Server landing page: game modes and features, screenshots, one-click launcher download and a three-step join guide.
 - Launcher download: the site reads the electron-updater manifests published next to the launcher builds (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`), picks the newest build for each platform and links straight to the installer. Patch releases reach installed launchers through auto-update, so the button points at the installer of the series base version (`X.Y.0`, derived from the file name in the manifest) when it exists on the CDN, and falls back to the newest build when it does not. The visitor's system is detected from the user agent on the server and refined in the browser through client hints, so the button already says "Download for Windows", "macOS" or "Linux". Manifests and base installer checks are cached for five minutes, and the last known builds are kept if the CDN is briefly unreachable.
 - Sign-in with the same account the player uses in the launcher. Passwords are forwarded to the auth server and discarded, the session is a signed `httpOnly` cookie.
+- Player profile at `/profile`: the current skin drawn from the auth server texture, skin upload with a live preview, classic or slim arms and reset, password change that re-checks the current password, in-game statistics from the game server, the referral program summary and sign-out. See [Player profile](#player-profile).
 - Server-side catalog: prices never come from the client.
 - Hosted Robokassa checkout: the shop signs the payment URL on the server and redirects the buyer, then credits the currency from a signature-verified, idempotent result webhook. The provider-specific code lives in a single module, `shared/api/payments`.
 - Payment result page that asks Robokassa for the real status of the buyer's last payment, so leaving the checkout never shows a success message.
@@ -37,10 +38,10 @@ The project follows [Feature-Sliced Design](https://feature-sliced.design). Next
 | Layer | Slices |
 | --- | --- |
 | `app` | root layout, global styles, API route handlers |
-| `pages` | home, shop, login, register, partner, delivery, offer, privacy, contacts, payment-result, not-found |
+| `pages` | home, shop, login, register, profile, partner, delivery, offer, privacy, contacts, payment-result, not-found |
 | `widgets` | header, footer, hero, game-features, modes-preview, game-loop, feature-showcase, shops-preview, server-mods, join-guide, pack-showcase, how-it-works, faq, legal-document, partner-intro, partner-dashboard |
-| `features` | sign-in, sign-up, download-launcher, buy-currency, check-payment-status, confirm-payment, become-partner, request-payout, track-referral, process-payouts |
-| `entities` | currency-pack, launcher, payment, session, partner |
+| `features` | sign-in, sign-up, change-skin, change-password, download-launcher, buy-currency, check-payment-status, confirm-payment, become-partner, request-payout, track-referral, process-payouts |
+| `entities` | currency-pack, launcher, payment, session, partner, player |
 | `shared` | config, lib, ui, assets, api clients (auth server, payments, game server, database) |
 
 Imports only go downwards, slices expose a public API through `index.ts`, and server-only modules are guarded with `server-only`.
@@ -89,7 +90,7 @@ Robokassa returns the buyer to `/payment/result` through both SuccessURL and Fai
 | --- | --- | --- |
 | `SESSION_SECRET` | yes | Random string, at least 32 characters, used to sign sessions |
 | `DRASL_URL` | yes | Base URL of the auth server, including a path prefix if it has one |
-| `DRASL_ADMIN_TOKEN` | for registration | API token of an admin account on the auth server. Without it the register page links to the auth server web form instead |
+| `DRASL_ADMIN_TOKEN` | for registration and profile | API token of an admin account on the auth server. It creates accounts and applies skin and password changes from the profile page. Without it the register page links to the auth server web form instead, and the profile can neither show nor change skins and passwords |
 | `POSTGRES_PASSWORD` | Docker | Password of the bundled PostgreSQL container. Compose builds `DATABASE_URL` from it |
 | `PROXY_NETWORK` | no | Docker network shared with the reverse proxy, defaults to `cbo_default` |
 | `DATABASE_URL` | for referrals | PostgreSQL connection string. Without it the referral program is switched off and its links are hidden |
@@ -105,6 +106,7 @@ Robokassa returns the buyer to `/payment/result` through both SuccessURL and Fai
 | `PAYMENT_TEST_MODE` | no | `true` sends `IsTest=1` to Robokassa. Put the test passwords from the technical settings into the two password variables while it is on |
 | `GAME_API_URL` | for crediting | Base URL of the game server credit API |
 | `GAME_API_TOKEN` | for crediting | Bearer token for the game server credit API |
+| `GAME_PROFILE_ENABLED` | no | `true` shows in-game statistics on the profile page. It needs `GAME_API_URL`, `GAME_API_TOKEN` and the profile endpoint from the [game server contract](#profile-statistics) |
 | `SELLER_FULL_NAME` | for legal pages | Seller name shown in the footer, offer and contacts |
 | `SELLER_INN` | for legal pages | Seller tax identification number |
 | `SELLER_EMAIL` | for legal pages | Support and requisites email |
@@ -123,6 +125,15 @@ Seller details are read from the environment, so personal data never lands in th
 
 Only admin API tokens can create users on the auth server, so the shop calls its users endpoint with the token from `DRASL_ADMIN_TOKEN`, then signs the player in through the same endpoint used for login. The token never leaves the server. Use a dedicated admin account for it and rotate the token if it leaks. The form has a honeypot field, and the auth server validates the username and password rules.
 
+## Player profile
+
+Signed-in players manage their account on `/profile`. The page is rendered on the server and every block loads on its own, so an unreachable auth server or game server degrades one block instead of the whole page.
+
+- **Skin.** The player is read from the auth server admin API (`GET /drasl/api/v3/players/{uuid}`) and the current skin is drawn on a canvas, front and back, with nearest-neighbour scaling. The renderer handles classic and slim arms, the second texture layer, the legacy 64x32 layout and higher resolution textures. A chosen PNG is previewed in the browser before saving, checked again on the server (PNG signature, 64x64 or 64x32, at most 128 KB) and sent with `PATCH /drasl/api/v3/players/{uuid}`. The same endpoint resets the skin or switches only the arm model.
+- **Password.** The current password is verified through the regular sign-in endpoint, then the new one is applied with `PATCH /drasl/api/v3/users/{uuid}`. Attempts are rate limited per player.
+- **Statistics.** With `GAME_PROFILE_ENABLED=true` the page shows level and experience, K/D, win rate, accuracy, headshots, favourite weapons, recent form, titles and the currency balance. The data comes from the game server, see the [contract](#profile-statistics) below. The block is hidden when the feature is off.
+- **Referral program, server address and sign-out** live on the same page, so the header carries a single account link.
+
 ## Game server contract
 
 ```http
@@ -135,6 +146,55 @@ Content-Type: application/json
 ```
 
 Respond with any 2xx status once the balance is updated. The endpoint must be idempotent on `paymentId`, because notifications can be delivered more than once.
+
+### Profile statistics
+
+Optional. It feeds the statistics block of the profile page and is called only when `GAME_PROFILE_ENABLED=true`.
+
+```http
+GET {GAME_API_URL}/players/{uuid}/profile
+Authorization: Bearer <GAME_API_TOKEN>
+```
+
+Respond with `200` and a JSON body, or with `404` when the player has not joined the server yet. Any other answer shows "statistics are temporarily unavailable" on the page.
+
+```json
+{
+  "level": 12,
+  "rank": "Corporal",
+  "title": "Champion of the week",
+  "xp": 11832,
+  "levelXp": 11000,
+  "nextLevelXp": 12600,
+  "balance": 1250,
+  "kills": 24,
+  "deaths": 44,
+  "matches": 6,
+  "wins": 2,
+  "accuracy": 10,
+  "headshotRate": 8,
+  "winStreak": 2,
+  "bestWinStreak": 2,
+  "titles": { "unlocked": 6, "total": 68 },
+  "form": ["win", "win", "draw", "loss", "loss", "loss"],
+  "weapons": [
+    { "name": "Cobra Vanguard", "kills": 13, "accuracy": null },
+    { "name": "HK-416A5", "kills": 2, "accuracy": 13 }
+  ]
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `level`, `rank`, `xp`, `levelXp`, `nextLevelXp` | yes | Level, rank name, total experience, experience at the start of the level and at the start of the next one (`null` at the maximum level) |
+| `kills`, `deaths`, `matches`, `wins` | yes | Raw counters. The page derives K/D and win rate from them |
+| `title` | no | Equipped title |
+| `balance` | no | Balance of the currency sold in the shop. Adds a top-up button |
+| `accuracy`, `headshotRate` | no | Percentages from 0 to 100, or `null` when unknown |
+| `winStreak`, `bestWinStreak` | no | Current and best win streaks, `0` when omitted |
+| `titles` | no | Unlocked and total titles |
+| `form` | no | Up to 10 latest results, newest first: `win`, `draw` or `loss` |
+| `weapons` | no | Up to 5 favourite weapons with kills and accuracy (`null` when unknown) |
 
 ## Referral program
 
@@ -218,6 +278,9 @@ To deploy by hand, run `docker build -t cbo-shop:latest .` and `docker compose u
 - The result webhook rejects any request whose signature does not match and compares signatures in constant time.
 - The payout endpoint compares the bearer token in constant time and is disabled unless a token is configured.
 - All referral queries are parameterised, and the referral cookie value is validated before it reaches the database.
+- Skin and password changes act on the player id from the signed session and never on an id sent by the browser.
+- Skin uploads are checked on the server by PNG signature, dimensions and size before they are forwarded, and the skin URL returned by the auth server must be http or https.
+- A password change verifies the current password first and is rate limited per player.
 
 ## Screenshots
 

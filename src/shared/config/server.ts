@@ -25,5 +25,8 @@ export const gameServer = {
   launcherCdnUrl: asAbsoluteUrl(fromEnv("LAUNCHER_CDN_URL")) ?? "https://cdn.nekrasovdev.space/launcher",
   launcherNote: fromEnv("LAUNCHER_NOTE"),
   registrationEnabled: fromEnv("DRASL_ADMIN_TOKEN") !== null,
+  accountManagementEnabled: fromEnv("DRASL_ADMIN_TOKEN") !== null,
+  profileStatsEnabled:
+    fromEnv("GAME_PROFILE_ENABLED") === "true" && fromEnv("GAME_API_URL") !== null && fromEnv("GAME_API_TOKEN") !== null,
   accountsUrl: accounts,
 };
