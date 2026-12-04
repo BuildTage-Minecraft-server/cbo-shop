@@ -16,7 +16,7 @@ export async function PaymentResultPage() {
               {view.mark}
             </span>
           ) : (
-            <CurrencyIcon className="mx-auto h-14 w-14" />
+            <CurrencyIcon className="mx-auto h-[54px] w-[54px]" />
           )}
           <h1 className="mt-6 font-display text-3xl font-bold uppercase leading-tight tracking-wide text-white sm:text-4xl">
             {view.title}

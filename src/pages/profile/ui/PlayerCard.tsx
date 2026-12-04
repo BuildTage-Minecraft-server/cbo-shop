@@ -1,3 +1,4 @@
+import { CurrencyIcon } from "@/entities/currency-pack";
 import { PlayerHead } from "@/entities/player";
 import { gameServer, routes, siteConfig } from "@/shared/config";
 import { formatDate, formatNumber } from "@/shared/lib";
@@ -87,7 +88,8 @@ export function PlayerCard({ name, since, skinUrl, stats }: Props) {
                 <p className="text-xs text-muted">{siteConfig.currency.inGameName}</p>
                 <p className="font-display text-3xl font-semibold tracking-wide text-white">{formatNumber(profile.balance)}</p>
               </div>
-              <ButtonLink href={routes.shop} icon="gem" variant="secondary">
+              <ButtonLink href={routes.shop} variant="secondary">
+                <CurrencyIcon className="size-[18px] shrink-0" />
                 Пополнить
               </ButtonLink>
             </div>
