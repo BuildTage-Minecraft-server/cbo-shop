@@ -8,7 +8,6 @@ import type { StatsView } from "../model/types";
 
 type Props = {
   name: string;
-  uuid: string;
   since: Date | null;
   skinUrl: string | null;
   stats: StatsView;
@@ -26,7 +25,7 @@ function Tile({ tone, label, value }: { tone: Accent; label: string; value: stri
   );
 }
 
-export function PlayerCard({ name, uuid, since, skinUrl, stats }: Props) {
+export function PlayerCard({ name, since, skinUrl, stats }: Props) {
   const profile = stats.kind === "ready" ? stats.profile : null;
   const progress = profile ? xpProgress(profile) : null;
 
@@ -103,10 +102,11 @@ export function PlayerCard({ name, uuid, since, skinUrl, stats }: Props) {
         <p className="mt-6 leading-7 text-body">Игровая статистика сейчас недоступна. Попробуйте обновить страницу позже.</p>
       ) : null}
 
-      <div className="mt-6 flex flex-wrap gap-4">
-        <CopyField label="UUID игрока" value={uuid} />
-        {gameServer.address ? <CopyField label="Адрес сервера" value={gameServer.address} /> : null}
-      </div>
+      {gameServer.address ? (
+        <div className="mt-6">
+          <CopyField label="Адрес сервера" value={gameServer.address} />
+        </div>
+      ) : null}
     </section>
   );
 }

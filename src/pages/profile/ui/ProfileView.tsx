@@ -1,21 +1,19 @@
 import { SkinEditor } from "@/features/change-skin";
 import { LogoutButton } from "@/features/sign-in";
-import { Container } from "@/shared/ui";
-import type { AccountView, PartnerView, StatsView } from "../model/types";
+import { partnerProgram, routes } from "@/shared/config";
+import { ButtonLink, Container } from "@/shared/ui";
+import type { AccountView, StatsView } from "../model/types";
 import { ChangePasswordPanel } from "./ChangePasswordPanel";
 import { GameStats } from "./GameStats";
-import { PartnerCard } from "./PartnerCard";
 import { PlayerCard } from "./PlayerCard";
 
 type Props = {
   name: string;
-  uuid: string;
   account: AccountView;
   stats: StatsView;
-  partner: PartnerView;
 };
 
-export function ProfileView({ name, uuid, account, stats, partner }: Props) {
+export function ProfileView({ name, account, stats }: Props) {
   const player = account.kind === "ready" ? account.player : null;
 
   return (
@@ -27,7 +25,14 @@ export function ProfileView({ name, uuid, account, stats, partner }: Props) {
           </h1>
           <p className="mt-3 text-sm text-muted">Скин, пароль и статистика вашего аккаунта.</p>
         </div>
-        <LogoutButton variant="secondary" />
+        <div className="flex flex-wrap items-center gap-3">
+          {partnerProgram.enabled ? (
+            <ButtonLink href={routes.partner} icon="star" variant="secondary">
+              Партнёрская программа
+            </ButtonLink>
+          ) : null}
+          <LogoutButton variant="secondary" />
+        </div>
       </header>
 
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
@@ -43,18 +48,12 @@ export function ProfileView({ name, uuid, account, stats, partner }: Props) {
         <div className="flex min-w-0 flex-col gap-6">
           <PlayerCard
             name={name}
-            uuid={uuid}
             since={player?.createdAt ?? null}
             skinUrl={player?.skinUrl ?? null}
             stats={stats}
           />
           {stats.kind === "ready" ? <GameStats profile={stats.profile} /> : null}
-          {account.kind === "off" && partner.kind === "off" ? null : (
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-              {account.kind === "off" ? null : <ChangePasswordPanel />}
-              {partner.kind === "off" ? null : <PartnerCard view={partner} />}
-            </div>
-          )}
+          {account.kind === "off" ? null : <ChangePasswordPanel />}
         </div>
       </div>
     </Container>
