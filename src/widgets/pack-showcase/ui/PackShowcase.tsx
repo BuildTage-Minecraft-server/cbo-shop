@@ -18,7 +18,17 @@ export async function PackShowcase() {
           description={`Цены указаны в рублях. Оплата проходит через ${siteConfig.paymentProvider}, валюта начисляется автоматически.`}
         />
 
-        <div className="mt-8 border-l-2 border-accent bg-surface px-5 py-4 text-sm leading-6 text-body">
+        <div role="note" className="mt-8 flex flex-col gap-3 border-l-2 border-gold bg-gold/10 px-5 py-4 text-sm leading-6 text-body sm:flex-row sm:items-start sm:gap-4">
+          <span className="shrink-0 self-start bg-gold px-2 py-1 font-display text-xs font-semibold uppercase tracking-wider text-black">
+            Скоро
+          </span>
+          <p>
+            <strong className="text-white">Покупка валюты пока недоступна.</strong> Начисление валюты на игровые аккаунты ещё в разработке и скоро заработает.
+            Оформление заказа и оплата при этом не заблокированы, но валюта на аккаунт пока может не поступить.
+          </p>
+        </div>
+
+        <div className="mt-4 border-l-2 border-accent bg-surface px-5 py-4 text-sm leading-6 text-body">
           {session ? (
             <p>
               Покупка для аккаунта <strong className="text-white">{session.name}</strong>. Валюта будет начислена на этот аккаунт.
