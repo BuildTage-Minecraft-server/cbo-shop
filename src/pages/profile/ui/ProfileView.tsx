@@ -27,7 +27,7 @@ export function ProfileView({ name, account, stats }: Props) {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {partnerProgram.enabled ? (
-            <ButtonLink href={routes.partner} variant="ghost">
+            <ButtonLink href={routes.partner} icon="star" variant="secondary">
               Партнёрская программа
             </ButtonLink>
           ) : null}
