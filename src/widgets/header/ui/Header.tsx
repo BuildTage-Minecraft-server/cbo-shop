@@ -38,9 +38,6 @@ export async function Header() {
         </nav>
 
         <div className="flex items-center gap-3">
-          {hasDownloads(downloads) ? (
-            <DownloadButton downloads={downloads} initialPlatform={initialPlatform} short className="hidden sm:inline-flex" />
-          ) : null}
           {session ? (
             <Link
               href={routes.profile}
@@ -55,6 +52,9 @@ export async function Header() {
               Войти
             </ButtonLink>
           )}
+          {hasDownloads(downloads) ? (
+            <DownloadButton downloads={downloads} initialPlatform={initialPlatform} short className="hidden sm:inline-flex" />
+          ) : null}
         </div>
       </Container>
 
