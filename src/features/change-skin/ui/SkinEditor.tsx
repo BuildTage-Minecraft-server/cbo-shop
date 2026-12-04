@@ -8,6 +8,7 @@ import { isSkinSize, SKIN_MAX_BYTES } from "@/shared/lib/skin";
 import type { SkinModel } from "@/shared/lib/skin";
 import { Button, buttonStyles, Panel, PixelIcon } from "@/shared/ui";
 import { changeSkinAction } from "../api/change-skin";
+import { detectSkinModel } from "../lib/detect-slim";
 import { initialSkinState } from "../model/state";
 
 type Props = {
@@ -17,17 +18,10 @@ type Props = {
   unavailable: boolean;
 };
 
-const MODELS: ReadonlyArray<{ value: SkinModel; label: string; hint: string }> = [
-  { value: "classic", label: "Обычная", hint: "Руки 4 пикселя, как у Стива" },
-  { value: "slim", label: "Тонкая", hint: "Руки 3 пикселя, как у Алекс" },
-];
-
-const labelClass = "font-display text-sm font-medium uppercase tracking-wider text-muted";
-
 export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
   const inputId = useId();
   const [state, formAction, pending] = useActionState(changeSkinAction, initialSkinState);
-  const [model, setModel] = useState<SkinModel>(skinModel);
+  const [detected, setDetected] = useState<SkinModel>(skinModel);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -55,6 +49,7 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
     probe.onload = () => {
       if (!active) return;
       if (isSkinSize(probe.naturalWidth, probe.naturalHeight)) {
+        setDetected(detectSkinModel(probe));
         setPreview(url);
         setProblem(null);
       } else {
@@ -83,8 +78,9 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
     setFile(event.target.files?.[0] ?? null);
   }
 
-  const dirty = file !== null || (skinUrl !== null && model !== skinModel);
-  const canSave = !unavailable && !pending && dirty && problem === null;
+  const dirty = file !== null;
+  const model = preview ? detected : skinModel;
+  const canSave = !unavailable && !pending && preview !== null && problem === null;
   const message = state.message !== null && !(state.ok && dirty) ? state.message : null;
   const caption = unavailable
     ? "Скин сейчас недоступен. Попробуйте обновить страницу позже."
@@ -111,31 +107,7 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
       <p className="min-h-5 text-center text-xs leading-5 text-body">{caption}</p>
 
       <form action={formAction} className="mt-3 flex flex-col gap-5">
-        <fieldset disabled={unavailable} className="flex flex-col gap-2">
-          <legend className={cn(labelClass, "mb-2")}>Модель рук</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {MODELS.map((option) => (
-              <label
-                key={option.value}
-                className={cn(
-                  "flex cursor-pointer flex-col gap-1 border bg-surface px-3 py-2.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
-                  model === option.value ? "border-accent" : "border-line-strong hover:border-muted",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="model"
-                  value={option.value}
-                  checked={model === option.value}
-                  onChange={() => setModel(option.value)}
-                  className="sr-only"
-                />
-                <span className="font-display text-base font-semibold uppercase tracking-wide text-white">{option.label}</span>
-                <span className="text-xs leading-4 text-muted">{option.hint}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <input type="hidden" name="model" value={model} />
 
         <div className="flex flex-col gap-2">
           <span className="relative flex">
