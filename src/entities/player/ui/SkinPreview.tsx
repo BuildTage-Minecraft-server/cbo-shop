@@ -16,6 +16,7 @@ type Props = {
 
 const DRAG_SPEED = 0.012;
 const KEY_STEP = 0.2;
+const SPIN_SPEED = 0.0006;
 
 export function SkinPreview({ src, model, name, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -43,6 +44,27 @@ export function SkinPreview({ src, model, name, className }: Props) {
     const observer = new ResizeObserver(fit);
     observer.observe(canvas);
     return () => observer.disconnect();
+  }, [paint]);
+
+  useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (motion.matches) return;
+
+    let frame = 0;
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = Math.min(now - last, 100);
+      last = now;
+      if (!dragRef.current) {
+        angleRef.current += elapsed * SPIN_SPEED;
+        paint();
+      }
+      frame = requestAnimationFrame(tick);
+    };
+
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
   }, [paint]);
 
   function onPointerDown(event: PointerEvent<HTMLCanvasElement>) {
