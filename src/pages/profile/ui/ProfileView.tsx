@@ -25,13 +25,13 @@ export function ProfileView({ name, account, stats }: Props) {
           </h1>
           <p className="mt-3 text-sm text-muted">Скин, пароль и статистика вашего аккаунта.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-1">
           {partnerProgram.enabled ? (
-            <ButtonLink href={routes.partner} icon="star" variant="secondary">
+            <ButtonLink href={routes.partner} icon="star" variant="ghost">
               Партнёрская программа
             </ButtonLink>
           ) : null}
-          <LogoutButton variant="secondary" />
+          <LogoutButton variant="ghost" />
         </div>
       </header>
 
