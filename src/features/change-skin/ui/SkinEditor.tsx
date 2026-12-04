@@ -104,8 +104,7 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
         <SkinPreview src={preview ?? skinUrl} model={model} name={name} className="relative px-3 pb-3 pt-6" />
         <div aria-hidden="true" className="relative h-2 border-t border-line-strong bg-surface-2" />
       </div>
-      <p className="mt-3 text-center text-xs leading-5 text-muted">Перетащите модель мышью, чтобы повернуть её.</p>
-      <p className="min-h-5 text-center text-xs leading-5 text-body">{caption}</p>
+      <p className="mt-3 min-h-5 text-center text-xs leading-5 text-body">{caption}</p>
 
       <form action={formAction} className="mt-3 flex flex-col gap-4">
         <input type="hidden" name="model" value={model} />
@@ -138,7 +137,7 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
             </label>
           )}
 
-          <p className="truncate text-center text-sm text-body">{file ? file.name : "Файл не выбран"}</p>
+          {file ? <p className="truncate text-center text-sm text-body">{file.name}</p> : null}
 
           {preview ? (
             <label
@@ -147,9 +146,7 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
             >
               Выбрать другой файл
             </label>
-          ) : (
-            <p className="text-center text-xs leading-5 text-muted">PNG 64×64 или 64×32 пикселя, до 128 КБ.</p>
-          )}
+          ) : null}
 
           {problem ? (
             <p role="alert" className="text-center text-sm text-hud-red">
