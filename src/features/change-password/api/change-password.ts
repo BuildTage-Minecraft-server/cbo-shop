@@ -25,21 +25,14 @@ export async function changePasswordAction(_previous: PasswordState, formData: F
     return failure("Смена пароля пока недоступна.");
   }
 
-  const current = text(formData.get("current"));
   const password = text(formData.get("password"));
   const confirm = text(formData.get("confirm"));
 
-  if (current === "" || current.length > 256) {
-    return failure("Введите текущий пароль.");
-  }
   if (password.length < 8 || password.length > 128) {
     return failure("Новый пароль: от 8 до 128 символов.");
   }
   if (password !== confirm) {
     return failure("Пароли не совпадают.");
-  }
-  if (password === current) {
-    return failure("Новый пароль совпадает с текущим.");
   }
 
   if (!passwordAttempts.take(session.uuid)) {
@@ -47,10 +40,9 @@ export async function changePasswordAction(_previous: PasswordState, formData: F
   }
 
   try {
-    await changeAccountPassword(session.uuid, current, password);
+    await changeAccountPassword(session.uuid, password);
   } catch (error) {
     if (error instanceof PasswordChangeError) {
-      if (error.kind === "wrong-password") return failure("Неверный текущий пароль.");
       if (error.kind === "invalid-password") return failure("Сервер авторизации не принял этот пароль. Придумайте другой.");
       if (error.kind === "rate-limited") return failure("Слишком много попыток. Подождите немного и повторите.");
       if (error.kind === "disabled") return failure("Смена пароля пока недоступна.");

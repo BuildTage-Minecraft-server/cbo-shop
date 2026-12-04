@@ -13,7 +13,7 @@ Live: https://shop.nekrasovdev.space
 - Server landing page: game modes and features, screenshots, one-click launcher download and a three-step join guide.
 - Launcher download: the site reads the electron-updater manifests published next to the launcher builds (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`), picks the newest build for each platform and links straight to the installer. Patch releases reach installed launchers through auto-update, so the button points at the installer of the series base version (`X.Y.0`, derived from the file name in the manifest) when it exists on the CDN, and falls back to the newest build when it does not. The visitor's system is detected from the user agent on the server and refined in the browser through client hints, so the button already says "Download for Windows", "macOS" or "Linux". Manifests and base installer checks are cached for five minutes, and the last known builds are kept if the CDN is briefly unreachable.
 - Sign-in with the same account the player uses in the launcher. Passwords are forwarded to the auth server and discarded, the session is a signed `httpOnly` cookie.
-- Player profile at `/profile`: the current skin as a 3D model you can rotate by dragging, skin upload with a live preview and automatic classic or slim arm detection, reset, password change that re-checks the current password, in-game statistics from the game server, a link to the referral program and sign-out. See [Player profile](#player-profile).
+- Player profile at `/profile`: the current skin as a 3D model you can rotate by dragging, skin upload with a live preview and automatic classic or slim arm detection, reset, password change, in-game statistics from the game server, a link to the referral program and sign-out. See [Player profile](#player-profile).
 - Server-side catalog: prices never come from the client.
 - Hosted Robokassa checkout: the shop signs the payment URL on the server and redirects the buyer, then credits the currency from a signature-verified, idempotent result webhook. The provider-specific code lives in a single module, `shared/api/payments`.
 - Payment result page that asks Robokassa for the real status of the buyer's last payment, so leaving the checkout never shows a success message.
@@ -130,7 +130,7 @@ Only admin API tokens can create users on the auth server, so the shop calls its
 Signed-in players manage their account on `/profile`. The page is rendered on the server and every block loads on its own, so an unreachable auth server or game server degrades one block instead of the whole page.
 
 - **Skin.** The player is read from the auth server admin API (`GET /drasl/api/v3/players/{uuid}`) and the current skin is rendered on a 2D canvas as a 3D model that rotates by dragging or with the arrow keys. Every body part is a box whose faces are textured straight from the skin PNG with nearest-neighbour scaling, then projected orthographically with back-face culling and depth sorting, so no 3D library is needed. The player's head is drawn the same way next to the nickname. The renderer handles classic and slim arms, the second texture layer, the legacy 64x32 layout and higher resolution textures. A chosen PNG is previewed in the browser before saving, checked again on the server (PNG signature, 64x64 or 64x32, at most 128 KB) and sent with `PATCH /drasl/api/v3/players/{uuid}`. The arm model is detected in the browser the same way the launcher does it: the skin is slim when the outer pixel column of both arms is fully transparent. The same endpoint resets the skin.
-- **Password.** The current password is verified through the regular sign-in endpoint, then the new one is applied with `PATCH /drasl/api/v3/users/{uuid}`. Attempts are rate limited per player.
+- **Password.** The signed-in player is resolved to its auth server user and the new password is applied with `PATCH /drasl/api/v3/users/{uuid}`. Attempts are rate limited per player.
 - **Statistics.** With `GAME_PROFILE_ENABLED=true` the page shows level and experience, K/D, win rate, accuracy, headshots, favourite weapons, recent form, titles and the currency balance. The data comes from the game server, see the [contract](#profile-statistics) below. The block is hidden when the feature is off.
 - **Referral program, server address and sign-out** live on the same page, so the header carries a single account link.
 
@@ -280,7 +280,7 @@ To deploy by hand, run `docker build -t cbo-shop:latest .` and `docker compose u
 - All referral queries are parameterised, and the referral cookie value is validated before it reaches the database.
 - Skin and password changes act on the player id from the signed session and never on an id sent by the browser.
 - Skin uploads are checked on the server by PNG signature, dimensions and size before they are forwarded, and the skin URL returned by the auth server must be http or https.
-- A password change verifies the current password first and is rate limited per player.
+- Password changes are rate limited per player and only available to a signed-in session.
 
 ## Screenshots
 

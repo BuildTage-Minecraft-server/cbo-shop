@@ -14,11 +14,6 @@ export function PasswordForm() {
   return (
     <form action={formAction} className="flex flex-col gap-5">
       <label className="flex flex-col gap-2">
-        <span className={labelClass}>Текущий пароль</span>
-        <input name="current" type="password" autoComplete="current-password" required maxLength={256} className="field" />
-      </label>
-
-      <label className="flex flex-col gap-2">
         <span className={labelClass}>Новый пароль</span>
         <input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} className="field" />
         <span className="text-xs leading-5 text-muted">Не короче 8 символов.</span>

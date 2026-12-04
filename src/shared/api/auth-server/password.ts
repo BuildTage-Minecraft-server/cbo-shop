@@ -1,10 +1,8 @@
 import "server-only";
-import { z } from "zod";
 import { AdminApiError, adminRequest } from "./admin-request";
-import { authenticateAccount, AuthError } from "./authenticate";
 import { getPlayer } from "./player";
 
-export type PasswordChangeErrorKind = "wrong-password" | "invalid-password" | "rate-limited" | "disabled" | "unavailable";
+export type PasswordChangeErrorKind = "invalid-password" | "rate-limited" | "disabled" | "unavailable";
 
 export class PasswordChangeError extends Error {
   readonly kind: PasswordChangeErrorKind;
@@ -16,24 +14,8 @@ export class PasswordChangeError extends Error {
   }
 }
 
-const userSchema = z.object({ username: z.string().min(1) });
-
 function userPath(userUuid: string): string {
   return `/users/${encodeURIComponent(userUuid)}`;
-}
-
-async function verifyCurrentPassword(username: string, password: string): Promise<void> {
-  try {
-    await authenticateAccount(username, password);
-  } catch (error) {
-    if (error instanceof AuthError && error.kind === "invalid-credentials") {
-      throw new PasswordChangeError("wrong-password", "The current password is wrong", { cause: error });
-    }
-    if (error instanceof AuthError && error.kind === "rate-limited") {
-      throw new PasswordChangeError("rate-limited", "The auth server is rate limiting sign-ins", { cause: error });
-    }
-    throw error;
-  }
 }
 
 async function applyNewPassword(userUuid: string, password: string): Promise<void> {
@@ -47,13 +29,9 @@ async function applyNewPassword(userUuid: string, password: string): Promise<voi
   }
 }
 
-export async function changeAccountPassword(playerUuid: string, currentPassword: string, newPassword: string): Promise<void> {
+export async function changeAccountPassword(playerUuid: string, newPassword: string): Promise<void> {
   try {
     const player = await getPlayer(playerUuid);
-    const response = await adminRequest(userPath(player.userUuid));
-    const user = userSchema.parse(await response.json());
-
-    await verifyCurrentPassword(user.username, currentPassword);
     await applyNewPassword(player.userUuid, newPassword);
   } catch (error) {
     if (error instanceof PasswordChangeError) throw error;
