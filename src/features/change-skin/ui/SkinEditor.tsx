@@ -104,9 +104,9 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
         <SkinPreview src={preview ?? skinUrl} model={model} name={name} className="relative px-3 pb-3 pt-6" />
         <div aria-hidden="true" className="relative h-2 border-t border-line-strong bg-surface-2" />
       </div>
-      <p className="mt-3 min-h-5 text-center text-xs leading-5 text-body">{caption}</p>
+      {caption ? <p className="mt-3 text-center text-xs leading-5 text-body">{caption}</p> : null}
 
-      <form action={formAction} className="mt-3 flex flex-col gap-4">
+      <form action={formAction} className="mt-4 flex flex-col gap-3">
         <input type="hidden" name="model" value={model} />
 
         <div className="relative flex flex-col gap-2">
