@@ -81,6 +81,7 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
   const dirty = file !== null;
   const model = preview ? detected : skinModel;
   const canSave = !unavailable && !pending && preview !== null && problem === null;
+  const showReset = skinUrl !== null && preview === null;
   const message = state.message !== null && !(state.ok && dirty) ? state.message : null;
   const caption = unavailable
     ? "Скин сейчас недоступен. Попробуйте обновить страницу позже."
@@ -106,20 +107,25 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
       <p className="mt-3 text-center text-xs leading-5 text-muted">Перетащите модель мышью, чтобы повернуть её.</p>
       <p className="min-h-5 text-center text-xs leading-5 text-body">{caption}</p>
 
-      <form action={formAction} className="mt-3 flex flex-col gap-5">
+      <form action={formAction} className="mt-3 flex flex-col gap-4">
         <input type="hidden" name="model" value={model} />
 
-        <div className="flex flex-col gap-2">
-          <span className="relative flex">
-            <input
-              id={inputId}
-              name="skin"
-              type="file"
-              accept="image/png"
-              disabled={unavailable}
-              onChange={onFileChange}
-              className="peer sr-only"
-            />
+        <div className="relative flex flex-col gap-2">
+          <input
+            id={inputId}
+            name="skin"
+            type="file"
+            accept="image/png"
+            disabled={unavailable}
+            onChange={onFileChange}
+            className="peer sr-only"
+          />
+
+          {preview ? (
+            <Button type="submit" name="intent" value="save" icon="shirt" disabled={!canSave} className="w-full">
+              {pending ? "Сохраняем..." : "Сохранить скин"}
+            </Button>
+          ) : (
             <label
               htmlFor={inputId}
               className={cn(
@@ -130,9 +136,21 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
               <PixelIcon name="plus" />
               Загрузить скин
             </label>
-          </span>
+          )}
+
           <p className="truncate text-center text-sm text-body">{file ? file.name : "Файл не выбран"}</p>
-          <p className="text-center text-xs leading-5 text-muted">PNG 64×64 или 64×32 пикселя, до 128 КБ.</p>
+
+          {preview ? (
+            <label
+              htmlFor={inputId}
+              className="cursor-pointer text-center text-xs leading-5 text-muted underline underline-offset-4 hover:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-accent"
+            >
+              Выбрать другой файл
+            </label>
+          ) : (
+            <p className="text-center text-xs leading-5 text-muted">PNG 64×64 или 64×32 пикселя, до 128 КБ.</p>
+          )}
+
           {problem ? (
             <p role="alert" className="text-center text-sm text-hud-red">
               {problem}
@@ -140,21 +158,17 @@ export function SkinEditor({ name, skinUrl, skinModel, unavailable }: Props) {
           ) : null}
         </div>
 
-        <div className="flex flex-col gap-3">
-          <Button type="submit" name="intent" value="save" icon="shirt" disabled={!canSave} className="w-full">
-            {pending ? "Сохраняем..." : "Сохранить скин"}
-          </Button>
-          <Button
+        {showReset ? (
+          <button
             type="submit"
             name="intent"
             value="reset"
-            variant="ghost"
-            disabled={unavailable || pending || skinUrl === null}
-            className="w-full border border-hud-red/50 text-hud-red hover:bg-hud-red/10 hover:text-hud-red"
+            disabled={unavailable || pending}
+            className="mx-auto cursor-pointer text-sm text-hud-red underline underline-offset-4 hover:text-white disabled:cursor-not-allowed disabled:opacity-55"
           >
             Сбросить скин
-          </Button>
-        </div>
+          </button>
+        ) : null}
 
         {message ? (
           <p
