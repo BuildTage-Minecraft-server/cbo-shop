@@ -20,7 +20,7 @@ export async function Hero() {
   return (
     <section className="hero-bg relative overflow-hidden">
       <div aria-hidden="true" className="pixel-grid pointer-events-none absolute inset-0" />
-      <Container className="relative grid items-center gap-12 py-12 md:grid-cols-[0.9fr_1.1fr] md:py-20">
+      <Container className="relative grid items-center gap-12 py-16 md:grid-cols-[0.9fr_1.1fr] md:py-28">
         <div>
           <h1>
             <span className="block bg-gradient-to-b from-white via-[#ffe3d0] to-accent bg-clip-text font-display text-[96px] font-bold leading-[1] pb-[0.08em] -mb-[0.23em] tracking-tight text-transparent sm:text-[136px]">
@@ -30,11 +30,11 @@ export async function Hero() {
               Тактический PvP-шутер в Minecraft
             </span>
           </h1>
-          <p className="mt-6 max-w-lg text-lg leading-8 text-body">
+          <p className="mt-8 max-w-lg text-lg leading-8 text-body">
             Стрельба с обвесами, командные матчи и рейтинги. Нажмите «Найти матч», и в бой.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-start gap-4">
+          <div className="mt-10 flex flex-wrap items-start gap-4">
             {canDownload ? (
               <DownloadButton downloads={downloads} initialPlatform={initialPlatform} size="lg" withNote />
             ) : (
@@ -49,7 +49,7 @@ export async function Hero() {
           {canDownload && launcherNote ? <p className="mt-3 text-xs text-muted">{launcherNote}</p> : null}
 
           {address ? (
-            <div className="mt-8">
+            <div className="mt-10">
               <CopyField label={`Адрес сервера, ${gameServer.platform}`} value={address} />
             </div>
           ) : null}
