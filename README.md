@@ -116,6 +116,7 @@ Robokassa returns the buyer to `/payment/result` through both SuccessURL and Fai
 | `SERVER_VERSION` | no | Minecraft version shown next to the address, defaults to `1.20.1` |
 | `COMMUNITY_URL`, `COMMUNITY_LABEL` | no | Link to the community chat and its button label |
 | `LAUNCHER_CDN_URL` | no | Public address of the folder with launcher builds and update manifests, defaults to `https://cdn.nekrasovdev.space/launcher` |
+| `LAUNCHER_CDN_MIRROR_URLS` | no | Comma-separated addresses of mirror folders with the same launcher files, tried in order when the main address does not answer, defaults to `https://cbo-cdn.s3.cloud.ru/launcher` |
 | `LAUNCHER_URL` | no | Fallback download link (an absolute URL or a path such as `/launcher.zip`), used only when the manifests cannot be read |
 | `LAUNCHER_NOTE` | no | Short note under the hero download button |
 

@@ -11,19 +11,39 @@ const PLATFORM_ORDER: readonly LauncherPlatform[] = ["windows", "mac-arm64", "ma
 const REVALIDATE_SECONDS = 300;
 const TIMEOUT_MS = 4000;
 
-const lastKnown = new Map<LauncherPlatform, LauncherBuild>();
+const COOLDOWN_MS = 60 * 1000;
 
-async function loadManifest(baseUrl: string, name: string): Promise<Manifest | null> {
-  try {
-    const response = await fetch(`${baseUrl}${name}`, {
-      next: { revalidate: REVALIDATE_SECONDS },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!response.ok) return null;
-    return parseManifest(await response.text());
-  } catch {
-    return null;
+type Source = { baseUrl: string; build: LauncherBuild };
+
+const lastKnown = new Map<LauncherPlatform, Source>();
+const cooldown = new Map<string, number>();
+
+function launcherBases(): string[] {
+  const all = [gameServer.launcherCdnUrl, ...gameServer.launcherCdnMirrorUrls].map((url) => `${url}/`);
+  const bases = [...new Set(all)];
+  const now = Date.now();
+  const ready = bases.filter((base) => (cooldown.get(base) ?? 0) <= now);
+  return ready.length > 0 ? ready : bases;
+}
+
+async function loadManifest(bases: readonly string[], name: string): Promise<{ baseUrl: string; manifest: Manifest } | null> {
+  for (const baseUrl of bases) {
+    try {
+      const response = await fetch(`${baseUrl}${name}`, {
+        next: { revalidate: REVALIDATE_SECONDS },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (response.ok) {
+        const manifest = parseManifest(await response.text());
+        if (manifest) return { baseUrl, manifest };
+        continue;
+      }
+      if (response.status >= 500) cooldown.set(baseUrl, Date.now() + COOLDOWN_MS);
+    } catch {
+      cooldown.set(baseUrl, Date.now() + COOLDOWN_MS);
+    }
   }
+  return null;
 }
 
 function toBuilds(baseUrl: string, manifest: Manifest): LauncherBuild[] {
@@ -42,7 +62,7 @@ function toBuilds(baseUrl: string, manifest: Manifest): LauncherBuild[] {
   });
 }
 
-async function toSeriesBuild(baseUrl: string, build: LauncherBuild): Promise<LauncherBuild> {
+async function toSeriesBuild({ baseUrl, build }: Source): Promise<LauncherBuild> {
   const series = seriesInstaller(build.fileName, build.version);
   if (!series) return build;
 
@@ -54,22 +74,24 @@ async function toSeriesBuild(baseUrl: string, build: LauncherBuild): Promise<Lau
 }
 
 export const getLauncherDownloads = cache(async (): Promise<LauncherDownloads> => {
-  const baseUrl = `${gameServer.launcherCdnUrl}/`;
-  const manifests = await Promise.all(MANIFESTS.map((name) => loadManifest(baseUrl, name)));
+  const bases = launcherBases();
+  const manifests = await Promise.all(MANIFESTS.map((name) => loadManifest(bases, name)));
 
-  for (const manifest of manifests) {
-    if (!manifest) continue;
-    for (const build of toBuilds(baseUrl, manifest)) {
+  for (const loaded of manifests) {
+    if (!loaded) continue;
+    for (const build of toBuilds(loaded.baseUrl, loaded.manifest)) {
       const known = lastKnown.get(build.platform);
-      if (!known || compareVersions(build.version, known.version) >= 0) lastKnown.set(build.platform, build);
+      if (!known || compareVersions(build.version, known.build.version) >= 0) {
+        lastKnown.set(build.platform, { baseUrl: loaded.baseUrl, build });
+      }
     }
   }
 
   const latest = PLATFORM_ORDER.flatMap((platform) => {
-    const build = lastKnown.get(platform);
-    return build ? [build] : [];
+    const source = lastKnown.get(platform);
+    return source ? [source] : [];
   });
-  const builds = await Promise.all(latest.map((build) => toSeriesBuild(baseUrl, build)));
+  const builds = await Promise.all(latest.map(toSeriesBuild));
 
   return { builds, fallbackUrl: gameServer.launcherUrl };
 });

@@ -12,6 +12,14 @@ function asAbsoluteUrl(value: string | null): string | null {
   return value && /^https?:\/\//.test(value) ? value.replace(/\/+$/, "") : null;
 }
 
+function asAbsoluteUrls(value: string | null): string[] {
+  if (!value) return [];
+  return value.split(",").flatMap((item) => {
+    const url = asAbsoluteUrl(item.trim());
+    return url ? [url] : [];
+  });
+}
+
 const version = fromEnv("SERVER_VERSION") ?? "1.20.1";
 const accounts = fromEnv("DRASL_URL")?.replace(/\/+$/, "") ?? null;
 
@@ -23,6 +31,7 @@ export const gameServer = {
   communityLabel: fromEnv("COMMUNITY_LABEL") ?? "Сообщество",
   launcherUrl: asLink(fromEnv("LAUNCHER_URL")),
   launcherCdnUrl: asAbsoluteUrl(fromEnv("LAUNCHER_CDN_URL")) ?? "https://cdn.nekrasovdev.space/launcher",
+  launcherCdnMirrorUrls: asAbsoluteUrls(fromEnv("LAUNCHER_CDN_MIRROR_URLS") ?? "https://cbo-cdn.s3.cloud.ru/launcher"),
   launcherNote: fromEnv("LAUNCHER_NOTE"),
   registrationEnabled: fromEnv("DRASL_ADMIN_TOKEN") !== null,
   accountManagementEnabled: fromEnv("DRASL_ADMIN_TOKEN") !== null,
