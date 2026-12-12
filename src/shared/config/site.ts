@@ -2,7 +2,7 @@ export const siteConfig = {
   name: "cbo",
   tagline: "тактический PvP-шутер в Minecraft",
   description:
-    "cbo: тактический PvP-шутер на сервере Minecraft 1.20.1. Поиск матчей, пять режимов с кооперативом против зомби, снаряжение и скины оружия, ранги, рейтинги и реплеи. Бесплатный лаунчер для Windows, macOS и Linux.",
+    "cbo: тактический PvP-шутер на сервере Minecraft 1.20.1. Поиск матчей, пять режимов с кооперативом против зомби, снаряжение и косметические скины, ранги, рейтинги и реплеи. Бесплатный лаунчер для Windows, macOS и Linux.",
   documentsUpdatedAt: "12 декабря 2026 г.",
   paymentProvider: "Prodamus",
   currency: {
