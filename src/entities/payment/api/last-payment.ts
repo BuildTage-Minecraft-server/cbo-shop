@@ -1,14 +1,14 @@
 import "server-only";
 import { cookies } from "next/headers";
 
-const COOKIE_NAME = "cbo_last_payment";
+const COOKIE_NAME = "cbo_last_checkout";
 const MAX_AGE_SECONDS = 60 * 60 * 24;
 const SEPARATOR = ":";
-const PAYMENT_ID_PATTERN = /^\d+$/;
+const TIMESTAMP_PATTERN = /^\d{10,16}$/;
 
-export async function rememberPayment(paymentId: string, playerUuid: string): Promise<void> {
+export async function rememberCheckout(playerUuid: string): Promise<void> {
   const store = await cookies();
-  store.set(COOKIE_NAME, `${paymentId}${SEPARATOR}${playerUuid}`, {
+  store.set(COOKIE_NAME, `${Date.now()}${SEPARATOR}${playerUuid}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -17,12 +17,12 @@ export async function rememberPayment(paymentId: string, playerUuid: string): Pr
   });
 }
 
-export async function recallPayment(playerUuid: string): Promise<string | null> {
+export async function recallCheckout(playerUuid: string): Promise<number | null> {
   const store = await cookies();
   const value = store.get(COOKIE_NAME)?.value;
   if (!value) return null;
 
-  const [paymentId, owner] = value.split(SEPARATOR);
-  if (!paymentId || !PAYMENT_ID_PATTERN.test(paymentId) || owner !== playerUuid) return null;
-  return paymentId;
+  const [startedAt, owner] = value.split(SEPARATOR);
+  if (!startedAt || !TIMESTAMP_PATTERN.test(startedAt) || owner !== playerUuid) return null;
+  return Number(startedAt);
 }

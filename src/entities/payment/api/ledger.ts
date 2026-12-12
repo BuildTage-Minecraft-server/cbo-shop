@@ -51,3 +51,17 @@ export async function releasePayment(paymentId: string): Promise<void> {
 
   await db.query("delete from processed_payments where payment_id = $1::text and status = 'processing'", [paymentId]);
 }
+
+export async function hasCreditedPaymentSince(playerUuid: string, sinceMs: number): Promise<boolean | null> {
+  if (!ledgerEnabled()) return null;
+
+  const { rows } = await db.query(
+    `select 1 from processed_payments
+     where player_uuid = $1::text
+       and status = 'credited'
+       and credited_at >= to_timestamp($2::double precision / 1000)
+     limit 1`,
+    [playerUuid, sinceMs],
+  );
+  return rows.length > 0;
+}

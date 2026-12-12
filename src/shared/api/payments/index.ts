@@ -1,2 +1,2 @@
-export { createCheckout, getPaymentState, parseResultNotification, PaymentProviderError } from "./client";
-export type { Checkout, CheckoutInput, PaymentState, ResultNotification } from "./client";
+export { createCheckoutUrl, parseNotification } from "./client";
+export type { CheckoutInput, PaymentNotification } from "./client";

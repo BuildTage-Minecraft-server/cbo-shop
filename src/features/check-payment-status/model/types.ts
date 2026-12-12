@@ -1,1 +1,1 @@
-export type PaymentOutcome = "paid" | "pending" | "canceled" | "unknown";
+export type PaymentOutcome = "paid" | "pending" | "unknown";

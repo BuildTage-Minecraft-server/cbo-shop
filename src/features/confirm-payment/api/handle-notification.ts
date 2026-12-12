@@ -3,20 +3,27 @@ import { findPack } from "@/entities/currency-pack";
 import { recordCommission } from "@/entities/partner";
 import { claimPayment, markPaymentCredited, releasePayment } from "@/entities/payment";
 import { creditCurrency } from "@/shared/api/game-server";
-import { parseResultNotification } from "@/shared/api/payments";
+import { parseNotification } from "@/shared/api/payments";
 import { paymentsConfig } from "@/shared/config/env";
-import { isUuid } from "@/shared/lib";
 import { BodyTooLargeError, readBodyText } from "@/shared/lib/read-body";
 
 const MAX_BODY_BYTES = 16 * 1024;
+const SUCCESS_STATUS = "success";
 
-function acknowledge(invoiceId: string): Response {
-  return new Response(`OK${invoiceId}`, { status: 200, headers: { "Content-Type": "text/plain" } });
+function acknowledge(): Response {
+  return new Response("success", { status: 200, headers: { "Content-Type": "text/plain" } });
 }
 
-async function readParams(request: Request): Promise<URLSearchParams> {
-  if (request.method === "GET") return new URL(request.url).searchParams;
-  return new URLSearchParams(await readBodyText(request, MAX_BODY_BYTES));
+async function readFields(request: Request): Promise<[string, string][]> {
+  const body = await readBodyText(request, MAX_BODY_BYTES);
+  const contentType = request.headers.get("content-type") ?? "";
+  const form = await new Response(body, { headers: { "Content-Type": contentType } }).formData();
+
+  const fields: [string, string][] = [];
+  for (const [name, value] of form) {
+    if (typeof value === "string") fields.push([name, value]);
+  }
+  return fields;
 }
 
 export async function handlePaymentNotification(request: Request): Promise<Response> {
@@ -25,29 +32,38 @@ export async function handlePaymentNotification(request: Request): Promise<Respo
     return new Response(null, { status: 503 });
   }
 
-  let params: URLSearchParams;
+  let fields: [string, string][];
   try {
-    params = await readParams(request);
+    fields = await readFields(request);
   } catch (error) {
     return new Response(null, { status: error instanceof BodyTooLargeError ? 413 : 400 });
   }
 
-  const notification = parseResultNotification(credentials, params);
+  const notification = parseNotification(credentials, fields, request.headers.get("sign"));
   if (!notification) {
-    return new Response(null, { status: 400 });
+    return new Response(null, { status: 401 });
+  }
+  if (notification.status !== SUCCESS_STATUS) {
+    return acknowledge();
   }
 
   try {
-    const pack = findPack(notification.fields.pack);
-    const playerUuid = notification.fields.player;
-    const paidRub = Number(notification.outSum);
+    const pack = findPack(notification.packId);
+    const priceKopecks = pack ? pack.priceRub * 100 : 0;
 
-    if (!pack || !playerUuid || !isUuid(playerUuid) || paidRub !== pack.priceRub) {
-      console.error("Payment with inconsistent data was skipped", notification.invoiceId);
-      return acknowledge(notification.invoiceId);
+    if (
+      !pack ||
+      !notification.paymentId ||
+      !notification.playerUuid ||
+      notification.goodsKopecks !== priceKopecks ||
+      notification.totalKopecks < priceKopecks
+    ) {
+      console.error("Payment with inconsistent data was skipped", notification.paymentId);
+      return acknowledge();
     }
 
-    const record = { paymentId: notification.invoiceId, playerUuid, paidKopecks: Math.round(paidRub * 100) };
+    const { paymentId, playerUuid } = notification;
+    const record = { paymentId, playerUuid, paidKopecks: priceKopecks };
     const claim = await claimPayment(record);
     if (claim === "busy") {
       return new Response(null, { status: 503, headers: { "Retry-After": "30" } });
@@ -55,18 +71,18 @@ export async function handlePaymentNotification(request: Request): Promise<Respo
 
     if (claim === "claimed") {
       try {
-        await creditCurrency({ paymentId: record.paymentId, playerUuid, amount: pack.amount });
+        await creditCurrency({ paymentId, playerUuid, amount: pack.amount });
       } catch (error) {
-        await releasePayment(record.paymentId).catch((releaseError: unknown) => {
+        await releasePayment(paymentId).catch((releaseError: unknown) => {
           console.error("Failed to release a payment claim", releaseError);
         });
         throw error;
       }
-      await markPaymentCredited(record.paymentId);
+      await markPaymentCredited(paymentId);
     }
 
     await recordCommission(record);
-    return acknowledge(notification.invoiceId);
+    return acknowledge();
   } catch (error) {
     console.error("Failed to process a payment notification", error);
     return new Response(null, { status: 500 });

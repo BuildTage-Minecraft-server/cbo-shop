@@ -15,8 +15,8 @@ Live: https://shop.nekrasovdev.space
 - Sign-in with the same account the player uses in the launcher. Passwords are forwarded to the auth server and discarded, the session is a signed `httpOnly` cookie.
 - Player profile at `/profile`: the current skin as a 3D model you can rotate by dragging, skin upload with a live preview and automatic classic or slim arm detection, reset, password change, in-game statistics from the game server, a link to the referral program and sign-out. See [Player profile](#player-profile).
 - Server-side catalog: prices never come from the client.
-- Hosted Robokassa checkout: the shop signs the payment URL on the server and redirects the buyer, then credits the currency from a signature-verified, idempotent result webhook. The provider-specific code lives in a single module, `shared/api/payments`.
-- Payment result page that asks Robokassa for the real status of the buyer's last payment, so leaving the checkout never shows a success message.
+- Hosted Prodamus checkout: the shop signs the payment link on the server and redirects the buyer, then credits the currency from a signature-verified, idempotent notification webhook. The provider-specific code lives in a single module, `shared/api/payments`.
+- Payment result page that reads the payment ledger for the buyer's latest checkout, so returning from the payment page never shows a success message before the currency is actually credited.
 - Currency is credited to the game server through a small authenticated HTTP contract.
 - Referral program for content creators: a creator picks a code, shares `/r/<code>`, and earns a percentage of every payment made by the players they bring. Attribution, hold period, balance and payout requests are described in the [Referral program](#referral-program) section.
 - Legal and compliance pages needed by payment providers: public offer, privacy policy, delivery terms, contacts and requisites.
@@ -28,7 +28,7 @@ Live: https://shop.nekrasovdev.space
 - Next.js 16 (App Router, Server Actions), React 19, TypeScript
 - Tailwind CSS 4 with a small component layer (plain CSS in `src/app/styles/globals.css`)
 - Zod for environment and input validation, jose for session tokens
-- PostgreSQL through `pg`, used only by the referral program (the rest of the site is stateless)
+- PostgreSQL through `pg`, used by the referral program and the payment ledger (the rest of the site is stateless)
 - Docker, Docker Compose and a self-hosted GitHub Actions runner for deployment
 
 ## Architecture
@@ -65,24 +65,26 @@ sequenceDiagram
     participant P as Player
     participant S as Shop
     participant D as Auth server
-    participant R as Robokassa
+    participant R as Prodamus
     participant G as Game server
     P->>S: Sign in with nick and password
     S->>D: POST /authlib-injector/authserver/authenticate
     D-->>S: profile (uuid, name)
     S-->>P: signed session cookie
     P->>S: Buy a pack
-    S->>S: Sign the checkout URL (price from catalog, player and pack in Shp_ fields)
-    S-->>P: redirect to the Robokassa payment page
-    R->>S: POST /api/payment/webhook (ResultURL, signed with Password #2)
+    S->>S: Sign the payment link (price from the catalog, player and pack inside the order id)
+    S-->>P: redirect to the Prodamus payment page
+    R->>S: POST /api/payment/webhook (header Sign)
     S->>S: Verify the signature, then the amount and the pack against the catalog
-    S->>G: POST /credits (Idempotency-Key = invoice id)
-    S-->>R: OK followed by the invoice id
+    S->>G: POST /credits (Idempotency-Key = Prodamus order id)
+    S-->>R: 200 success
 ```
 
-The invoice id is a random integer generated per checkout, and the buyer and the pack travel inside the signed request as `Shp_` custom fields next to the signed amount, so the shop needs no payment table. The webhook only trusts a request whose signature matches: the hash covers the amount, the invoice id and the custom fields together with Password #2, which only the shop and Robokassa know, and it is compared in constant time. The amount is then checked against the catalog price before crediting. A failed credit answers with a non-2xx status instead of `OK<InvId>`, so the notification is not acknowledged.
+The order id of every checkout is `<nonce>_<pack>_<player uuid>`, and the whole link is covered by an HMAC-SHA256 signature made with the secret key of the payment page. The notification returns that order id, so the shop needs no table of pending orders. The webhook only trusts a request whose `Sign` header matches the same HMAC computed over the notification fields (sorted by key, values as strings, slashes escaped), compared in constant time. Field names are parsed into prototype-less objects, so a hostile request cannot pollute built-in prototypes. The price of the goods in the notification is then checked against the catalog before anything is credited, and only the `success` status credits. Other statuses are acknowledged and ignored.
 
-Robokassa returns the buyer to `/payment/result` through both SuccessURL and FailURL, so the redirect itself proves nothing. The invoice id and the player are kept in a short-lived `httpOnly` cookie, and the result page asks Robokassa (`OpStateExt`) for the actual state before choosing between the paid, pending, canceled and unknown states. That method cannot see test payments, so in test mode the page shows the neutral state.
+With a database configured, each payment is claimed in the `processed_payments` ledger before crediting, so concurrent or repeated notifications credit it once and a failed credit releases the claim. The game server must stay idempotent on the payment id as well. A failed credit answers with a non-2xx status, so Prodamus retries the notification.
+
+Prodamus has no API to ask for the status of a payment. After the payment the buyer returns to `/payment/result`, and the page reads the ledger instead: a credited payment of the signed-in player that appeared after the latest checkout started means paid, no such payment yet means pending, and without a database the page shows a neutral state. The start time of the checkout is kept in a short-lived `httpOnly` cookie that is bound to the player.
 
 ## Configuration
 
@@ -99,11 +101,8 @@ Robokassa returns the buyer to `/payment/result` through both SuccessURL and Fai
 | `PARTNER_HOLD_DAYS` | no | Optional days before a commission becomes payable, 0 to 90. Defaults to `0`, so commissions are payable immediately |
 | `PARTNER_MIN_PAYOUT_RUB` | no | Minimum payout request in rubles, defaults to `500` |
 | `SITE_URL` | no | Public URL of the shop, defaults to `http://localhost:3000`. Set it in production, it is used for metadata, referral links and redirects |
-| `PAYMENT_SHOP_ID` | for payments | Shop identifier (`MerchantLogin`) from the Robokassa technical settings |
-| `PAYMENT_PASSWORD_1` | for payments | Password #1, signs the checkout URL |
-| `PAYMENT_PASSWORD_2` | for payments | Password #2, verifies the result notification and signs status requests |
-| `PAYMENT_HASH_ALGORITHM` | no | `md5`, `sha256` or `sha512`, defaults to `sha256`. Must match the algorithm selected in the shop's technical settings |
-| `PAYMENT_TEST_MODE` | no | `true` sends `IsTest=1` to Robokassa. Put the test passwords from the technical settings into the two password variables while it is on |
+| `PAYMENT_FORM_URL` | for payments | Address of the Prodamus payment page, for example `https://<name>.payform.ru/` |
+| `PAYMENT_SECRET_KEY` | for payments | Secret key of the payment page. It signs the payment link and verifies notifications |
 | `GAME_API_URL` | for crediting | Base URL of the game server credit API |
 | `GAME_API_TOKEN` | for crediting | Bearer token for the game server credit API |
 | `GAME_PROFILE_ENABLED` | no | `true` shows in-game statistics on the profile page. It needs `GAME_API_URL`, `GAME_API_TOKEN` and the profile endpoint from the [game server contract](#profile-statistics) |
@@ -140,10 +139,10 @@ Signed-in players manage their account on `/profile`. The page is rendered on th
 ```http
 POST {GAME_API_URL}/credits
 Authorization: Bearer <GAME_API_TOKEN>
-Idempotency-Key: <Robokassa invoice id>
+Idempotency-Key: <Prodamus order id>
 Content-Type: application/json
 
-{ "paymentId": "61542996169268", "playerUuid": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", "amount": 1000 }
+{ "paymentId": "4817253", "playerUuid": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", "amount": 1000 }
 ```
 
 Respond with any 2xx status once the balance is updated. The endpoint must be idempotent on `paymentId`, because notifications can be delivered more than once.
@@ -206,18 +205,18 @@ sequenceDiagram
     participant C as Creator
     participant V as Viewer
     participant S as Shop
-    participant R as Robokassa
+    participant R as Prodamus
     C->>V: Shares /r/mychannel
     V->>S: GET /r/mychannel
     S-->>V: 302 to home, httpOnly cookie with the code (30 days)
     V->>S: Registers, signs in or starts a purchase
     S->>S: First touch wins: player is bound to the creator
-    R->>S: ResultURL notification
+    R->>S: Payment notification
     S->>S: Currency is credited, then the commission is recorded
 ```
 
 - **Attribution.** The cookie is turned into a binding on registration, sign-in and checkout. A player keeps the first creator who brought them, and a creator can never be attributed to themselves.
-- **Commission.** Recorded after the currency has been credited, keyed by the Robokassa invoice id, so repeated webhook deliveries never pay twice. Amounts are stored as integer kopecks and the share is computed in integer arithmetic.
+- **Commission.** Recorded after the currency has been credited, keyed by the Prodamus order id, so repeated webhook deliveries never pay twice. Amounts are stored as integer kopecks and the share is computed in integer arithmetic.
 - **Hold period.** Optional and off by default. With `PARTNER_HOLD_DAYS` above zero a commission becomes payable only after that many days, which leaves room for refunds and chargebacks.
 - **Payouts.** A creator requests the whole available balance from the cabinet. The request runs in a transaction that locks the creator row, so double submits and parallel requests cannot over-withdraw. Only one request can be pending at a time.
 - **Storage.** `partners`, `referrals`, `commissions` and `payouts` tables are created on first use under a PostgreSQL advisory lock, so no separate migration step is needed.
@@ -261,7 +260,7 @@ shop.example.com {
 }
 ```
 
-4. In the Robokassa technical settings of the shop set the Result URL to `https://<your-domain>/api/payment/webhook` with the POST method (GET is accepted too), set both the Success URL and the Fail URL to `https://<your-domain>/payment/result`, and select the same hash algorithm as `PAYMENT_HASH_ALGORITHM`. If incoming requests are filtered, allow the Robokassa notification addresses `185.59.216.65` and `185.59.217.65`.
+4. In the settings of the Prodamus payment page set the notification URL to `https://<your-domain>/api/payment/webhook`, then copy the page address into `PAYMENT_FORM_URL` and the secret key into `PAYMENT_SECRET_KEY`. The buyer returns to `/payment/result` on its own, the shop passes that address in every payment link. Use the page in working mode for real payments, because notifications from a page in demo mode may be signed with a different key and rejected.
 
 **CI/CD**
 
@@ -275,8 +274,8 @@ To deploy by hand, run `docker build -t cbo-shop:latest .` and `docker compose u
 - The session is an HS256 token in an `httpOnly`, `sameSite=lax` cookie, `secure` in production.
 - The temporary access token is invalidated right after the profile is read.
 - Redirect targets after sign-in are restricted to internal paths.
-- The result page reports a payment only when the stored payment belongs to the signed-in player.
-- The result webhook rejects any request whose signature does not match and compares signatures in constant time.
+- The result page reads the payment ledger only for the signed-in player and only for payments credited after the player's latest checkout.
+- The payment webhook rejects any request whose signature does not match, compares signatures in constant time and parses field names into prototype-less objects.
 - The payout endpoint compares the bearer token in constant time and is disabled unless a token is configured.
 - All referral queries are parameterised, and the referral cookie value is validated before it reaches the database.
 - Skin and password changes act on the player id from the signed session and never on an id sent by the browser.

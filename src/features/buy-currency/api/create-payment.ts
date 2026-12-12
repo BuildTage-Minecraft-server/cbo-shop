@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { findPack } from "@/entities/currency-pack";
 import { attributeReferral } from "@/entities/partner";
-import { rememberPayment } from "@/entities/payment";
+import { rememberCheckout } from "@/entities/payment";
 import { getSession } from "@/entities/session";
-import { createCheckout } from "@/shared/api/payments";
-import type { Checkout } from "@/shared/api/payments";
+import { createCheckoutUrl } from "@/shared/api/payments";
 import { routes, siteConfig } from "@/shared/config";
 import { paymentsConfig } from "@/shared/config/env";
+import { siteUrl } from "@/shared/config/site-url";
 import type { BuyState } from "../model/state";
 
 const schema = z.object({ packId: z.string().min(1) });
@@ -33,18 +33,15 @@ export async function createPaymentAction(_previous: BuyState, formData: FormDat
     return { error: "Приём платежей ещё подключается. Попробуйте позже." };
   }
 
-  let checkout: Checkout;
-  try {
-    checkout = createCheckout(credentials, {
-      amountRub: pack.priceRub,
-      description: `${siteConfig.name}: игровая валюта, ${pack.amount} ед., аккаунт ${session.name}`,
-      fields: { player: session.uuid, pack: pack.id },
-    });
-  } catch (error) {
-    console.error("Failed to create a payment", error);
-    return { error: "Не удалось создать платёж. Попробуйте ещё раз чуть позже." };
-  }
+  const url = createCheckoutUrl(credentials, {
+    amountRub: pack.priceRub,
+    productName: `${siteConfig.name}: игровая валюта, ${pack.amount} ед.`,
+    note: `Аккаунт: ${session.name}`,
+    packId: pack.id,
+    playerUuid: session.uuid,
+    returnUrl: `${siteUrl()}${routes.paymentResult}`,
+  });
 
-  await rememberPayment(checkout.invoiceId, session.uuid);
-  redirect(checkout.url);
+  await rememberCheckout(session.uuid);
+  redirect(url);
 }
