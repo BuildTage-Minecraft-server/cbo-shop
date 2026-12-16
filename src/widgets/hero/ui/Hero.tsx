@@ -18,23 +18,22 @@ export async function Hero() {
   const showMedia = heroScreen !== null || isDev;
 
   return (
-    <section className="hero-bg relative overflow-hidden">
-      <div aria-hidden="true" className="pixel-grid pointer-events-none absolute inset-0" />
-      <Container className="relative grid items-center gap-12 py-16 md:grid-cols-[0.9fr_1.1fr] md:py-28">
+    <section>
+      <Container className="grid items-center gap-10 py-14 md:grid-cols-[5fr_7fr] md:gap-14 md:py-20">
         <div>
           <h1>
-            <span className="block bg-gradient-to-b from-white via-[#ffe3d0] to-accent bg-clip-text font-display text-[96px] font-bold leading-[1] pb-[0.08em] -mb-[0.23em] tracking-tight text-transparent sm:text-[136px]">
+            <span className="block font-display text-[96px] font-bold leading-none text-white sm:text-[128px]">
               {siteConfig.name}
             </span>
-            <span className="mt-5 block font-display text-2xl font-medium uppercase tracking-[0.12em] text-accent sm:text-3xl">
+            <span className="mt-4 block font-display text-2xl font-medium text-white sm:text-3xl">
               Тактический PvP-шутер в Minecraft
             </span>
           </h1>
-          <p className="mt-8 max-w-lg text-lg leading-8 text-body">
+          <p className="mt-6 max-w-md text-lg leading-8 text-body">
             Стрельба с обвесами, командные матчи и рейтинги. Нажмите «Найти матч», и в бой.
           </p>
 
-          <div className="mt-10 flex flex-wrap items-start gap-4">
+          <div className="mt-9 flex flex-wrap items-start gap-4">
             {canDownload ? (
               <DownloadButton downloads={downloads} initialPlatform={initialPlatform} size="lg" withNote />
             ) : (
@@ -49,23 +48,20 @@ export async function Hero() {
           {canDownload && launcherNote ? <p className="mt-3 text-xs text-muted">{launcherNote}</p> : null}
 
           {address ? (
-            <div className="mt-10">
+            <div className="mt-9">
               <CopyField label={`Адрес сервера, ${gameServer.platform}`} value={address} />
             </div>
           ) : null}
         </div>
 
         {showMedia ? (
-          <div className="motion-float relative">
-            <div aria-hidden="true" className="absolute -inset-6 -z-10 bg-gradient-to-tr from-brand/25 via-transparent to-accent/20 blur-3xl" />
-            <MediaSlot
-              slot="hero"
-              alt={`Игра ${siteConfig.name}: тактический PvP-шутер в Minecraft`}
-              label="Главный кадр: бой или лобби"
-              sizes="(min-width: 768px) 640px, 100vw"
-              priority
-            />
-          </div>
+          <MediaSlot
+            slot="hero"
+            alt={`Игра ${siteConfig.name}: тактический PvP-шутер в Minecraft`}
+            label="Главный кадр: бой или лобби"
+            sizes="(min-width: 768px) 700px, 100vw"
+            priority
+          />
         ) : null}
       </Container>
     </section>
