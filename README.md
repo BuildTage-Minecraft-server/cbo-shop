@@ -20,7 +20,7 @@ Live: https://shop.nekrasovdev.space
 - Currency is credited to the game server through a small authenticated HTTP contract.
 - Referral program for content creators: a creator picks a code, shares `/r/<code>`, and earns a percentage of every payment made by the players they bring. Attribution, hold period, balance and payout requests are described in the [Referral program](#referral-program) section.
 - Legal and compliance pages needed by payment providers: public offer, privacy policy, delivery terms, contacts and requisites.
-- Responsive flat dark UI with a single accent colour, chamfered buttons, large in-game screenshots and Oswald plus Inter typography, built from a small set of shared primitives.
+- Responsive flat dark UI with a single accent colour, bevelled Minecraft-style buttons and inventory-slot step markers, large in-game screenshots and Oswald plus Golos Text typography, built from a small set of shared primitives.
 - Next.js image optimization and security headers.
 
 ## Tech stack
@@ -289,8 +289,8 @@ Every picture on the landing page is a slot filled from `public/screens`. Drop a
 | Path | Where it appears |
 | --- | --- |
 | `hero.webp` | Main frame next to the headline |
-| `modes/team.webp`, `capture.webp`, `ffa.webp`, `pve.webp`, `zombies.webp` | Top of the five mode cards |
+| `modes/team.webp`, `capture.webp`, `ffa.webp`, `pve.webp`, `zombies.webp` | Above each of the five modes |
 | `features/loadout.webp`, `progress.webp` | The two feature sections |
-| `shops/coin.webp`, `donat.webp` | The two shop cards |
+| `shops/coin.webp`, `donat.webp` | The two shops |
 
 A missing file is not rendered in production, so the page never ships an empty frame. In `next dev` it leaves a labelled placeholder with the exact file path printed on it.

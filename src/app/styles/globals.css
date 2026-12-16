@@ -37,10 +37,9 @@
   body {
     background-color: var(--color-ink);
     color: var(--color-fg);
-    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-golos), ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-
 
   ::selection {
     background: rgb(255 143 69 / 0.3);
@@ -93,11 +92,9 @@
     border-bottom: 2px solid transparent;
     color: var(--color-muted);
     font-family: var(--font-oswald), "Arial Narrow", sans-serif;
-    font-size: 1.0625rem;
+    font-size: 1.125rem;
     font-weight: 500;
-    letter-spacing: 0.08em;
     line-height: 1;
-    text-transform: uppercase;
     white-space: nowrap;
     transition: color 120ms, border-color 120ms;
   }
@@ -107,70 +104,60 @@
   }
 
   .btn {
-    --cut: 9px;
-    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.6rem;
     height: 2.75rem;
-    padding: 0 1.4rem;
+    padding: 0 1.25rem;
     font-family: var(--font-oswald), "Arial Narrow", sans-serif;
-    font-size: 1.0625rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
+    font-size: 1.125rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
     line-height: 1;
-    text-transform: uppercase;
     white-space: nowrap;
     cursor: pointer;
-    clip-path: polygon(
-      var(--cut) 0,
-      100% 0,
-      100% calc(100% - var(--cut)),
-      calc(100% - var(--cut)) 100%,
-      0 100%,
-      0 var(--cut)
-    );
-    transition: background-color 120ms, color 120ms;
+    transition: background-color 100ms, color 100ms;
   }
   .btn--lg {
-    --cut: 11px;
     height: 3.25rem;
     padding: 0 1.75rem;
-    font-size: 1.1875rem;
+    font-size: 1.25rem;
   }
   .btn--primary {
     background: var(--color-accent);
     color: var(--color-accent-ink);
+    box-shadow:
+      inset 2px 2px 0 rgb(255 255 255 / 0.4),
+      inset -2px -2px 0 rgb(0 0 0 / 0.3);
   }
   .btn--primary:hover:not(:disabled) {
-    background: #ffb27c;
+    background: #ffa464;
   }
   .btn--secondary {
-    background: #271532;
+    background: #2c1a37;
     color: #fff;
+    box-shadow:
+      inset 2px 2px 0 rgb(255 255 255 / 0.14),
+      inset -2px -2px 0 rgb(0 0 0 / 0.4);
   }
   .btn--secondary:hover:not(:disabled) {
-    background: #34203f;
+    background: #38224a;
   }
-  .btn--ghost {
+  .btn:active:not(:disabled) {
+    box-shadow:
+      inset 2px 2px 0 rgb(0 0 0 / 0.35),
+      inset -2px -2px 0 rgb(255 255 255 / 0.1);
+  }
+  .btn--ghost,
+  .btn--ghost:active:not(:disabled) {
     padding: 0 0.75rem;
     background: transparent;
     color: var(--color-muted);
-    clip-path: none;
+    box-shadow: none;
   }
   .btn--ghost:hover:not(:disabled) {
     color: #fff;
-  }
-  .btn {
-    position: relative;
-    overflow: hidden;
-    transition: background-color 120ms, color 120ms, transform 90ms, filter 90ms;
-  }
-  .btn:active:not(:disabled) {
-    transform: scale(0.95);
-    filter: brightness(1.45);
-    animation: none;
   }
   .btn:disabled {
     cursor: not-allowed;
@@ -178,9 +165,25 @@
   }
   .btn:focus-visible,
   .nav-link:focus-visible {
-    clip-path: none;
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
+  }
+
+  .slot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    background: #0a050d;
+    box-shadow:
+      inset 2px 2px 0 rgb(0 0 0 / 0.6),
+      inset -2px -2px 0 rgb(255 255 255 / 0.12);
+    color: #fff;
+    font-family: var(--font-oswald), "Arial Narrow", sans-serif;
+    font-size: 1.375rem;
+    font-weight: 500;
+    line-height: 1;
   }
 
   .field {
@@ -219,10 +222,6 @@
     background-size: 32px 32px;
     -webkit-mask-image: radial-gradient(ellipse at 70% 30%, #000, transparent 70%);
     mask-image: radial-gradient(ellipse at 70% 30%, #000, transparent 70%);
-  }
-
-  .frame-glow {
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.05);
   }
 }
 
