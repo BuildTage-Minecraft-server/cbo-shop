@@ -251,20 +251,6 @@
       radial-gradient(640px 420px at 2% 102%, rgb(255 143 69 / 0.16), transparent 62%);
   }
 
-  .hero-sky {
-    --sky-tile: 1024px;
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: calc(100% + var(--sky-tile));
-    background: url("../../shared/assets/hero-sky.png") 0 0 / var(--sky-tile) var(--sky-tile) repeat-x;
-    image-rendering: pixelated;
-    opacity: 0.5;
-    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
-    mask-image: linear-gradient(to bottom, #000 55%, transparent);
-    will-change: transform;
-    animation: bt-sky-drift 80s linear infinite;
-  }
-
   .pixel-grid {
     background-image:
       linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
@@ -311,11 +297,6 @@
 @keyframes bt-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
-}
-
-@keyframes bt-sky-drift {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(calc(var(--sky-tile) * -1), 0, 0); }
 }
 
 @keyframes bt-scan {
@@ -376,11 +357,6 @@ section[id],
 }
 
 @media (max-width: 767px) {
-  .hero-sky {
-    --sky-tile: 512px;
-    animation-duration: 40s;
-  }
-
   section[id],
   #download {
     scroll-margin-top: 7.5rem;
