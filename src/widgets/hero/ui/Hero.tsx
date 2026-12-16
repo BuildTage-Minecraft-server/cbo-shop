@@ -19,6 +19,7 @@ export async function Hero() {
 
   return (
     <section className="hero-bg relative overflow-hidden">
+      <div aria-hidden="true" className="hero-sky pointer-events-none" />
       <div aria-hidden="true" className="pixel-grid pointer-events-none absolute inset-0" />
       <Container className="relative grid items-center gap-12 py-16 md:grid-cols-[0.9fr_1.1fr] md:py-28">
         <div>
