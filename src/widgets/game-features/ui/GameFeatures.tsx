@@ -1,16 +1,24 @@
 import { Container } from "@/shared/ui";
 
-const strong = "font-semibold text-white";
+const stats = [
+  { value: "5", label: "режимов боя" },
+  { value: "100", label: "уровней развития" },
+  { value: "21", label: "звание, от «Новобранца» до «Легенды»" },
+  { value: "600+", label: "скинов оружия" },
+] as const;
 
 export function GameFeatures() {
   return (
-    <section id="features">
-      <Container className="py-6 md:py-10">
-        <p className="max-w-3xl font-display text-2xl leading-snug text-body sm:text-3xl">
-          <span className={strong}>5</span> режимов боя, <span className={strong}>100</span> уровней развития,{" "}
-          <span className={strong}>21</span> звание от «Новобранца» до «Легенды» и больше{" "}
-          <span className={strong}>600</span> скинов оружия.
-        </p>
+    <section id="features" className="border-y border-line bg-surface/50">
+      <Container className="py-10">
+        <dl className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          {stats.map((stat) => (
+            <div key={stat.label} className="border-l-2 border-accent pl-5">
+              <dt className="font-display text-5xl font-bold leading-none text-white">{stat.value}</dt>
+              <dd className="mt-2 text-sm leading-5 text-body">{stat.label}</dd>
+            </div>
+          ))}
+        </dl>
       </Container>
     </section>
   );

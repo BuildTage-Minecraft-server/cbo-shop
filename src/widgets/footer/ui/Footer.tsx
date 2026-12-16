@@ -9,7 +9,7 @@ const documents = [
   { href: routes.contacts, label: "Контакты и реквизиты" },
 ] as const;
 
-const headingClass = "font-display text-lg font-medium text-white";
+const headingClass = "font-display text-base font-semibold uppercase tracking-[0.12em] text-white";
 
 export function Footer() {
   const { disclaimer } = siteConfig;

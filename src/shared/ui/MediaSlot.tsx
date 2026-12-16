@@ -10,6 +10,7 @@ type Props = {
   sizes?: string;
   ratio?: string;
   priority?: boolean;
+  glow?: boolean;
   className?: string;
 };
 
@@ -22,13 +23,14 @@ export async function MediaSlot({
   sizes = "(min-width: 1024px) 560px, 100vw",
   ratio = "aspect-video",
   priority = false,
+  glow = true,
   className,
 }: Props) {
   const src = await findScreen(slot);
 
   if (src) {
     return (
-      <div className={cn("relative overflow-hidden border border-line-strong bg-surface", ratio, className)}>
+      <div className={cn(glow && "frame-glow", "relative overflow-hidden border border-line-strong bg-surface", ratio, className)}>
         <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className="object-cover" />
       </div>
     );
@@ -41,6 +43,7 @@ export async function MediaSlot({
       role="img"
       aria-label={alt}
       className={cn(
+        glow && "frame-glow",
         "relative flex flex-col items-center justify-center gap-3 overflow-hidden border border-dashed border-line-strong bg-gradient-to-br from-surface-2 to-ink",
         ratio,
         className,
