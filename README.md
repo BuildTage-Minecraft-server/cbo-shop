@@ -15,7 +15,7 @@ Live: https://shop.nekrasovdev.space
 - Sign-in with the same account the player uses in the launcher. Passwords are forwarded to the auth server and discarded, the session is a signed `httpOnly` cookie.
 - Player profile at `/profile`: the current skin as a 3D model you can rotate by dragging, skin upload with a live preview and automatic classic or slim arm detection, reset, password change, in-game statistics from the game server, a link to the referral program and sign-out. See [Player profile](#player-profile).
 - Server-side catalog: prices never come from the client.
-- Hosted Prodamus checkout: the shop signs the payment link on the server and redirects the buyer, then credits the currency from a signature-verified, idempotent notification webhook. The provider-specific code lives in a single module, `shared/api/payments`.
+- Hosted GoDonate checkout: the shop asks the provider for a payment page with the exact catalog price, redirects the buyer there, then credits the currency from a signature-verified, idempotent notification webhook. The provider-specific code lives in a single module, `shared/api/payments`.
 - Payment result page that reads the payment ledger for the buyer's latest checkout, so returning from the payment page never shows a success message before the currency is actually credited.
 - Currency is credited to the game server through a small authenticated HTTP contract.
 - Referral program for content creators: a creator picks a code, shares `/r/<code>`, and earns a percentage of every payment made by the players they bring. Attribution, hold period, balance and payout requests are described in the [Referral program](#referral-program) section.
@@ -65,26 +65,29 @@ sequenceDiagram
     participant P as Player
     participant S as Shop
     participant D as Auth server
-    participant R as Prodamus
+    participant R as GoDonate
     participant G as Game server
     P->>S: Sign in with nick and password
     S->>D: POST /authlib-injector/authserver/authenticate
     D-->>S: profile (uuid, name)
     S-->>P: signed session cookie
     P->>S: Buy a pack
-    S->>S: Sign the payment link (price from the catalog, player and pack inside the order id)
-    S-->>P: redirect to the Prodamus payment page
-    R->>S: POST /api/payment/webhook (header Sign)
+    S->>R: Create a payment (price from the catalog, player and pack inside the order id)
+    R-->>S: payment page address
+    S-->>P: redirect to the GoDonate payment page
+    R->>S: POST /api/payment/webhook (signed notification)
     S->>S: Verify the signature, then the amount and the pack against the catalog
-    S->>G: POST /credits (Idempotency-Key = Prodamus order id)
-    S-->>R: 200 success
+    S->>G: POST /credits (Idempotency-Key = GoDonate payment id)
+    S-->>R: 200 OK
 ```
 
-The order id of every checkout is `<nonce>_<pack>_<player uuid>`, and the whole link is covered by an HMAC-SHA256 signature made with the secret key of the payment page. The notification returns that order id, so the shop needs no table of pending orders. The webhook only trusts a request whose `Sign` header matches the same HMAC computed over the notification fields (sorted by key, values as strings, slashes escaped), compared in constant time. Field names are parsed into prototype-less objects, so a hostile request cannot pollute built-in prototypes. The price of the goods in the notification is then checked against the catalog before anything is credited, and only the `success` status credits. Other statuses are acknowledged and ignored.
+The order id of every checkout is `<nonce>_<pack>_<player uuid>` and is sent with the payment request. The notification returns it, so the shop needs no table of pending orders. The webhook only trusts a notification that passes signature verification, and only a notification with the paid status credits anything. The paid amount is then checked against the catalog price before crediting.
 
-With a database configured, each payment is claimed in the `processed_payments` ledger before crediting, so concurrent or repeated notifications credit it once and a failed credit releases the claim. The game server must stay idempotent on the payment id as well. A failed credit answers with a non-2xx status, so Prodamus retries the notification.
+The provider contract, which is the payment creation request and the notification verification, is isolated in `shared/api/payments/contract.ts`. While it is not implemented, payment creation reports that payments are still being connected and the webhook answers `501`, so nothing can be credited by accident.
 
-Prodamus has no API to ask for the status of a payment. After the payment the buyer returns to `/payment/result`, and the page reads the ledger instead: a credited payment of the signed-in player that appeared after the latest checkout started means paid, no such payment yet means pending, and without a database the page shows a neutral state. The start time of the checkout is kept in a short-lived `httpOnly` cookie that is bound to the player.
+With a database configured, each payment is claimed in the `processed_payments` ledger before crediting, so concurrent or repeated notifications credit it once and a failed credit releases the claim. The game server must stay idempotent on the payment id as well. A failed credit answers with a non-2xx status, so the provider can retry the notification.
+
+After the payment the buyer returns to `/payment/result`. The page does not trust the redirect and reads the ledger instead: a credited payment of the signed-in player that appeared after the latest checkout started means paid, no such payment yet means pending, and without a database the page shows a neutral state. The start time of the checkout is kept in a short-lived `httpOnly` cookie that is bound to the player.
 
 ## Configuration
 
@@ -101,8 +104,9 @@ Prodamus has no API to ask for the status of a payment. After the payment the bu
 | `PARTNER_HOLD_DAYS` | no | Optional days before a commission becomes payable, 0 to 90. Defaults to `0`, so commissions are payable immediately |
 | `PARTNER_MIN_PAYOUT_RUB` | no | Minimum payout request in rubles, defaults to `500` |
 | `SITE_URL` | no | Public URL of the shop, defaults to `http://localhost:3000`. Set it in production, it is used for metadata, referral links and redirects |
-| `PAYMENT_FORM_URL` | for payments | Address of the Prodamus payment page, for example `https://<name>.payform.ru/` |
-| `PAYMENT_SECRET_KEY` | for payments | Secret key of the payment page. It signs the payment link and verifies notifications |
+| `PAYMENT_API_URL` | for payments | Base address of the GoDonate API |
+| `PAYMENT_API_KEY` | for payments | API key from the GoDonate dashboard |
+| `PAYMENT_WEBHOOK_SECRET` | for payments | Secret used to verify payment notifications |
 | `GAME_API_URL` | for crediting | Base URL of the game server credit API |
 | `GAME_API_TOKEN` | for crediting | Bearer token for the game server credit API |
 | `GAME_PROFILE_ENABLED` | no | `true` shows in-game statistics on the profile page. It needs `GAME_API_URL`, `GAME_API_TOKEN` and the profile endpoint from the [game server contract](#profile-statistics) |
@@ -139,10 +143,10 @@ Signed-in players manage their account on `/profile`. The page is rendered on th
 ```http
 POST {GAME_API_URL}/credits
 Authorization: Bearer <GAME_API_TOKEN>
-Idempotency-Key: <Prodamus order id>
+Idempotency-Key: <GoDonate payment id>
 Content-Type: application/json
 
-{ "paymentId": "4817253", "playerUuid": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", "amount": 1000 }
+{ "paymentId": "a1b2c3", "playerUuid": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", "amount": 1000 }
 ```
 
 Respond with any 2xx status once the balance is updated. The endpoint must be idempotent on `paymentId`, because notifications can be delivered more than once.
@@ -205,7 +209,7 @@ sequenceDiagram
     participant C as Creator
     participant V as Viewer
     participant S as Shop
-    participant R as Prodamus
+    participant R as GoDonate
     C->>V: Shares /r/mychannel
     V->>S: GET /r/mychannel
     S-->>V: 302 to home, httpOnly cookie with the code (30 days)
@@ -216,7 +220,7 @@ sequenceDiagram
 ```
 
 - **Attribution.** The cookie is turned into a binding on registration, sign-in and checkout. A player keeps the first creator who brought them, and a creator can never be attributed to themselves.
-- **Commission.** Recorded after the currency has been credited, keyed by the Prodamus order id, so repeated webhook deliveries never pay twice. Amounts are stored as integer kopecks and the share is computed in integer arithmetic.
+- **Commission.** Recorded after the currency has been credited, keyed by the GoDonate payment id, so repeated webhook deliveries never pay twice. Amounts are stored as integer kopecks and the share is computed in integer arithmetic.
 - **Hold period.** Optional and off by default. With `PARTNER_HOLD_DAYS` above zero a commission becomes payable only after that many days, which leaves room for refunds and chargebacks.
 - **Payouts.** A creator requests the whole available balance from the cabinet. The request runs in a transaction that locks the creator row, so double submits and parallel requests cannot over-withdraw. Only one request can be pending at a time.
 - **Storage.** `partners`, `referrals`, `commissions` and `payouts` tables are created on first use under a PostgreSQL advisory lock, so no separate migration step is needed.
@@ -260,7 +264,7 @@ shop.example.com {
 }
 ```
 
-4. In the settings of the Prodamus payment page set the notification URL to `https://<your-domain>/api/payment/webhook`, then copy the page address into `PAYMENT_FORM_URL` and the secret key into `PAYMENT_SECRET_KEY`. The buyer returns to `/payment/result` on its own, the shop passes that address in every payment link. Use the page in working mode for real payments, because notifications from a page in demo mode may be signed with a different key and rejected.
+4. In the GoDonate dashboard create an API key and point the webhook at `https://<your-domain>/api/payment/webhook`, then put the API address, the key and the webhook secret into `PAYMENT_API_URL`, `PAYMENT_API_KEY` and `PAYMENT_WEBHOOK_SECRET`. The buyer returns to `/payment/result` on its own, the shop passes that address with every payment request.
 
 **CI/CD**
 
@@ -275,7 +279,7 @@ To deploy by hand, run `docker build -t cbo-shop:latest .` and `docker compose u
 - The temporary access token is invalidated right after the profile is read.
 - Redirect targets after sign-in are restricted to internal paths.
 - The result page reads the payment ledger only for the signed-in player and only for payments credited after the player's latest checkout.
-- The payment webhook rejects any request whose signature does not match, compares signatures in constant time and parses field names into prototype-less objects.
+- The payment webhook rejects any notification that fails signature verification, and the credit is claimed in the ledger before it is made.
 - The payout endpoint compares the bearer token in constant time and is disabled unless a token is configured.
 - All referral queries are parameterised, and the referral cookie value is validated before it reaches the database.
 - Skin and password changes act on the player id from the signed session and never on an id sent by the browser.

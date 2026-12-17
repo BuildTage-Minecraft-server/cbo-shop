@@ -6,7 +6,7 @@ import { findPack } from "@/entities/currency-pack";
 import { attributeReferral } from "@/entities/partner";
 import { rememberCheckout } from "@/entities/payment";
 import { getSession } from "@/entities/session";
-import { createCheckoutUrl } from "@/shared/api/payments";
+import { createCheckoutUrl, NotImplementedError } from "@/shared/api/payments";
 import { routes, siteConfig } from "@/shared/config";
 import { paymentsConfig } from "@/shared/config/env";
 import { siteUrl } from "@/shared/config/site-url";
@@ -33,14 +33,23 @@ export async function createPaymentAction(_previous: BuyState, formData: FormDat
     return { error: "Приём платежей ещё подключается. Попробуйте позже." };
   }
 
-  const url = createCheckoutUrl(credentials, {
-    amountRub: pack.priceRub,
-    productName: `${siteConfig.name}: игровая валюта, ${pack.amount} ед.`,
-    note: `Аккаунт: ${session.name}`,
-    packId: pack.id,
-    playerUuid: session.uuid,
-    returnUrl: `${siteUrl()}${routes.paymentResult}`,
-  });
+  let url: string;
+  try {
+    url = await createCheckoutUrl(credentials, {
+      amountRub: pack.priceRub,
+      productName: `${siteConfig.name}: игровая валюта, ${pack.amount} ед.`,
+      note: `Аккаунт: ${session.name}`,
+      packId: pack.id,
+      playerUuid: session.uuid,
+      returnUrl: `${siteUrl()}${routes.paymentResult}`,
+    });
+  } catch (error) {
+    if (error instanceof NotImplementedError) {
+      return { error: "Приём платежей ещё подключается. Попробуйте позже." };
+    }
+    console.error("Failed to create a payment", error);
+    return { error: "Не удалось создать платёж. Попробуйте ещё раз чуть позже." };
+  }
 
   await rememberCheckout(session.uuid);
   redirect(url);

@@ -3,8 +3,8 @@ export const siteConfig = {
   tagline: "тактический PvP-шутер в Minecraft",
   description:
     "cbo: тактический PvP-шутер на сервере Minecraft 1.20.1. Поиск матчей, пять режимов с кооперативом против зомби, снаряжение и косметические скины, ранги, рейтинги и реплеи. Бесплатный лаунчер для Windows, macOS и Linux.",
-  documentsUpdatedAt: "12 декабря 2026 г.",
-  paymentProvider: "Prodamus",
+  documentsUpdatedAt: "18 декабря 2026 г.",
+  paymentProvider: "GoDonate",
   currency: {
     inGameName: "Обрыгации",
   },

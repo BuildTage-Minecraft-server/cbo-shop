@@ -3,27 +3,15 @@ import { findPack } from "@/entities/currency-pack";
 import { recordCommission } from "@/entities/partner";
 import { claimPayment, markPaymentCredited, releasePayment } from "@/entities/payment";
 import { creditCurrency } from "@/shared/api/game-server";
-import { parseNotification } from "@/shared/api/payments";
+import { NotImplementedError, parseNotification } from "@/shared/api/payments";
+import type { PaymentNotification } from "@/shared/api/payments";
 import { paymentsConfig } from "@/shared/config/env";
 import { BodyTooLargeError, readBodyText } from "@/shared/lib/read-body";
 
 const MAX_BODY_BYTES = 16 * 1024;
-const SUCCESS_STATUS = "success";
 
 function acknowledge(): Response {
-  return new Response("success", { status: 200, headers: { "Content-Type": "text/plain" } });
-}
-
-async function readFields(request: Request): Promise<[string, string][]> {
-  const body = await readBodyText(request, MAX_BODY_BYTES);
-  const contentType = request.headers.get("content-type") ?? "";
-  const form = await new Response(body, { headers: { "Content-Type": contentType } }).formData();
-
-  const fields: [string, string][] = [];
-  for (const [name, value] of form) {
-    if (typeof value === "string") fields.push([name, value]);
-  }
-  return fields;
+  return new Response("OK", { status: 200, headers: { "Content-Type": "text/plain" } });
 }
 
 export async function handlePaymentNotification(request: Request): Promise<Response> {
@@ -32,18 +20,29 @@ export async function handlePaymentNotification(request: Request): Promise<Respo
     return new Response(null, { status: 503 });
   }
 
-  let fields: [string, string][];
+  let body: string;
   try {
-    fields = await readFields(request);
+    body = await readBodyText(request, MAX_BODY_BYTES);
   } catch (error) {
     return new Response(null, { status: error instanceof BodyTooLargeError ? 413 : 400 });
   }
 
-  const notification = parseNotification(credentials, fields, request.headers.get("sign"));
+  let notification: PaymentNotification | null;
+  try {
+    notification = parseNotification(credentials, body, request.headers);
+  } catch (error) {
+    if (error instanceof NotImplementedError) {
+      console.error(error.message);
+      return new Response(null, { status: 501 });
+    }
+    console.error("Failed to verify a payment notification", error);
+    return new Response(null, { status: 400 });
+  }
+
   if (!notification) {
     return new Response(null, { status: 401 });
   }
-  if (notification.status !== SUCCESS_STATUS) {
+  if (!notification.paid) {
     return acknowledge();
   }
 
@@ -55,8 +54,7 @@ export async function handlePaymentNotification(request: Request): Promise<Respo
       !pack ||
       !notification.paymentId ||
       !notification.playerUuid ||
-      notification.goodsKopecks !== priceKopecks ||
-      notification.totalKopecks < priceKopecks
+      notification.amountKopecks !== priceKopecks
     ) {
       console.error("Payment with inconsistent data was skipped", notification.paymentId);
       return acknowledge();

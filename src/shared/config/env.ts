@@ -6,8 +6,9 @@ const schema = z.object({
   DRASL_URL: z.string().url(),
   DRASL_ADMIN_TOKEN: z.string().min(1).optional(),
   ACCOUNT_REGISTER_POW_BITS: z.coerce.number().int().min(0).max(26).optional(),
-  PAYMENT_FORM_URL: z.string().url().optional(),
-  PAYMENT_SECRET_KEY: z.string().min(1).optional(),
+  PAYMENT_API_URL: z.string().url().optional(),
+  PAYMENT_API_KEY: z.string().min(1).optional(),
+  PAYMENT_WEBHOOK_SECRET: z.string().min(1).optional(),
   GAME_API_URL: z.string().url().optional(),
   GAME_API_TOKEN: z.string().min(1).optional(),
   DATABASE_URL: z.string().min(1).optional(),
@@ -38,12 +39,16 @@ export function serverEnv(): ServerEnv {
   return cached;
 }
 
-export type PaymentsConfig = { formUrl: string; secretKey: string };
+export type PaymentsConfig = { apiUrl: string; apiKey: string; webhookSecret: string };
 
 export function paymentsConfig(): PaymentsConfig | null {
   const env = serverEnv();
-  if (!env.PAYMENT_FORM_URL || !env.PAYMENT_SECRET_KEY) return null;
-  return { formUrl: env.PAYMENT_FORM_URL, secretKey: env.PAYMENT_SECRET_KEY };
+  if (!env.PAYMENT_API_URL || !env.PAYMENT_API_KEY || !env.PAYMENT_WEBHOOK_SECRET) return null;
+  return {
+    apiUrl: env.PAYMENT_API_URL.replace(/\/+$/, ""),
+    apiKey: env.PAYMENT_API_KEY,
+    webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
+  };
 }
 
 export type GameServerConfig = { url: string; token: string };
