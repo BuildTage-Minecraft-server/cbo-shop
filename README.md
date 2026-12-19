@@ -1,6 +1,6 @@
-# cbo
+# Cobalt Battle Online
 
-Website of the cbo Minecraft game server. It presents the game, explains how to join, and includes a store where players top up the in-game currency: they sign in with their server account, pick a pack, pay online, and the balance is credited to the game automatically.
+Website of the Cobalt Battle Online Minecraft game server. It presents the game, explains how to join, and includes a store where players top up the in-game currency: they sign in with their server account, pick a pack, pay online, and the balance is credited to the game automatically.
 
 Live: https://shop.nekrasovdev.space
 

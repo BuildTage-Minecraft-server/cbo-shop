@@ -1,7 +1,7 @@
 import { seller, siteConfig } from "@/shared/config";
 import type { DocumentSection } from "@/widgets/legal-document";
 
-const { name, fullName, paymentProvider, disclaimer, currency } = siteConfig;
+const { name, paymentProvider, disclaimer, currency } = siteConfig;
 
 export const offerIntro =
   "Настоящий документ является публичной офертой: предложением заключить договор об оказании услуг на условиях, изложенных ниже.";
@@ -20,7 +20,7 @@ export const offerSections: readonly DocumentSection[] = [
     title: "Термины",
     clauses: [
       "Сайт: интернет-ресурс, на котором Исполнитель предлагает пакеты Игровой валюты.",
-      `Игровой сервер: игровой сервер ${name} (${fullName}), принадлежащий Исполнителю.`,
+      `Игровой сервер: игровой сервер ${name}, принадлежащий Исполнителю.`,
       "Аккаунт: учётная запись Покупателя на сервере авторизации Игрового сервера, под которой Покупатель входит на Сайт и в игру.",
       `Игровая валюта: внутриигровая валюта Игрового сервера, учитываемая на балансе Аккаунта. В интерфейсе игры отображается как «${currency.inGameName}».`,
       "Пакет: набор определённого количества единиц Игровой валюты, предлагаемый на Сайте за фиксированную цену.",
