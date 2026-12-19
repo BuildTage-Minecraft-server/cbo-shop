@@ -20,7 +20,7 @@ export function Footer() {
         <div>
           <Logo name={siteConfig.name} />
           <p className="mt-4 max-w-sm text-sm leading-6 text-body">
-            Игровой сервер {siteConfig.name}. Внутриигровую валюту для донат-шопа можно пополнить в магазине на сайте.
+            Игровой сервер {siteConfig.name} ({siteConfig.fullName}). Внутриигровую валюту для донат-шопа можно пополнить в магазине на сайте.
           </p>
           <p className="mt-4 max-w-sm text-xs leading-5 text-muted">{disclaimer.ru}</p>
           <p className="mt-2 max-w-sm text-[10px] uppercase tracking-wide text-muted/70">{disclaimer.en}</p>
