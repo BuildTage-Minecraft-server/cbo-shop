@@ -6,7 +6,7 @@ import { createOrderId, readOrderId } from "./order";
 export type CheckoutInput = {
   amountRub: number;
   productName: string;
-  note: string;
+  playerName: string;
   packId: string;
   playerUuid: string;
   returnUrl: string;
@@ -20,12 +20,20 @@ export type PaymentNotification = {
   amountKopecks: number;
 };
 
-export function createCheckoutUrl(config: PaymentsConfig, input: CheckoutInput): Promise<string> {
+export async function createCheckoutUrl(config: PaymentsConfig, input: CheckoutInput): Promise<string> {
+  const productId = config.productIds[input.packId];
+  if (!productId) {
+    throw new Error(`No payment product is configured for ${input.packId}`);
+  }
+
   return requestPayment(config, {
     orderId: createOrderId(input.packId, input.playerUuid),
-    amountRub: input.amountRub,
+    packId: input.packId,
+    playerUuid: input.playerUuid,
+    playerName: input.playerName,
+    productId,
     productName: input.productName,
-    note: input.note,
+    amountRub: input.amountRub,
     returnUrl: input.returnUrl,
   });
 }

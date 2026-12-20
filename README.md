@@ -72,7 +72,7 @@ sequenceDiagram
     D-->>S: profile (uuid, name)
     S-->>P: signed session cookie
     P->>S: Buy a pack
-    S->>R: Create a payment (price from the catalog, player and pack inside the order id)
+    S->>R: Create a payment for the catalog product (order id carries the player and the pack)
     R-->>S: payment page address
     S-->>P: redirect to the GoDonate payment page
     R->>S: POST /api/payment/webhook (signed notification)
@@ -81,9 +81,9 @@ sequenceDiagram
     S-->>R: 200 OK
 ```
 
-The order id of every checkout is `<nonce>_<pack>_<player uuid>` and is sent with the payment request. The notification returns it, so the shop needs no table of pending orders. The webhook only trusts a notification that passes signature verification, and only a notification with the paid status credits anything. The paid amount is then checked against the catalog price before crediting.
+The payment request names the GoDonate catalog product of the pack, and GoDonate takes the price from its own catalog. The order id of every checkout is `<nonce>_<pack>_<player uuid>` and is sent as the external order id, so the shop needs no table of pending orders. The webhook only trusts a notification that passes verification, and only a paid notification credits anything. The paid amount is checked against the shop's own catalog price before crediting.
 
-The provider contract, which is the payment creation request and the notification verification, is isolated in `shared/api/payments/contract.ts`. While it is not implemented, payment creation reports that payments are still being connected and the webhook answers `501`, so nothing can be credited by accident.
+The provider contract lives in `shared/api/payments/contract.ts`. Payment creation is implemented against the GoDonate API, while the notification verification is not yet. Until it is, the webhook answers `501` and live API keys are refused, so a real payment can never be taken without being credited. Sandbox keys (`gd_test_`) work normally.
 
 With a database configured, each payment is claimed in the `processed_payments` ledger before crediting, so concurrent or repeated notifications credit it once and a failed credit releases the claim. The game server must stay idempotent on the payment id as well. A failed credit answers with a non-2xx status, so the provider can retry the notification.
 
@@ -104,9 +104,10 @@ After the payment the buyer returns to `/payment/result`. The page does not trus
 | `PARTNER_HOLD_DAYS` | no | Optional days before a commission becomes payable, 0 to 90. Defaults to `0`, so commissions are payable immediately |
 | `PARTNER_MIN_PAYOUT_RUB` | no | Minimum payout request in rubles, defaults to `500` |
 | `SITE_URL` | no | Public URL of the shop, defaults to `http://localhost:3000`. Set it in production, it is used for metadata, referral links and redirects |
-| `PAYMENT_API_URL` | for payments | Base address of the GoDonate API |
-| `PAYMENT_API_KEY` | for payments | API key from the GoDonate dashboard |
-| `PAYMENT_WEBHOOK_SECRET` | for payments | Secret used to verify payment notifications |
+| `PAYMENT_API_KEY` | for payments | GoDonate API key. A `gd_test_` key uses the sandbox |
+| `PAYMENT_STORE_ID` | for payments | Id of the GoDonate store, taken from the address of its dashboard page |
+| `PAYMENT_PRODUCT_IDS` | for payments | JSON object that maps pack ids to GoDonate product ids, for example `{"pack-100":"<uuid>"}` |
+| `PAYMENT_WEBHOOK_SECRET` | for notifications | Secret used to verify payment notifications |
 | `GAME_API_URL` | for crediting | Base URL of the game server credit API |
 | `GAME_API_TOKEN` | for crediting | Bearer token for the game server credit API |
 | `GAME_PROFILE_ENABLED` | no | `true` shows in-game statistics on the profile page. It needs `GAME_API_URL`, `GAME_API_TOKEN` and the profile endpoint from the [game server contract](#profile-statistics) |
@@ -264,7 +265,7 @@ shop.example.com {
 }
 ```
 
-4. In the GoDonate dashboard create an API key and point the webhook at `https://<your-domain>/api/payment/webhook`, then put the API address, the key and the webhook secret into `PAYMENT_API_URL`, `PAYMENT_API_KEY` and `PAYMENT_WEBHOOK_SECRET`. The buyer returns to `/payment/result` on its own, the shop passes that address with every payment request.
+4. In the GoDonate dashboard create a catalog product for every pack with the webhook delivery type, add the shop domain to the allowed return domains, issue an API key and point the webhook at `https://<your-domain>/api/payment/webhook`. Then put the key, the store id, the product ids and the webhook secret into `PAYMENT_API_KEY`, `PAYMENT_STORE_ID`, `PAYMENT_PRODUCT_IDS` and `PAYMENT_WEBHOOK_SECRET`. The buyer returns to `/payment/result` on its own, the shop passes that address with every payment request.
 
 **CI/CD**
 

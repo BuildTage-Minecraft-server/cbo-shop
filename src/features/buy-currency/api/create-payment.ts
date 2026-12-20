@@ -38,7 +38,7 @@ export async function createPaymentAction(_previous: BuyState, formData: FormDat
     url = await createCheckoutUrl(credentials, {
       amountRub: pack.priceRub,
       productName: `${siteConfig.name}: игровая валюта, ${pack.amount} ед.`,
-      note: `Аккаунт: ${session.name}`,
+      playerName: session.name,
       packId: pack.id,
       playerUuid: session.uuid,
       returnUrl: `${siteUrl()}${routes.paymentResult}`,
