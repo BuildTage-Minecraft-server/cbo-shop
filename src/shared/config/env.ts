@@ -48,7 +48,7 @@ export type PaymentsConfig = {
   apiKey: string;
   storeId: string;
   productIds: Record<string, string>;
-  webhookSecret: string | null;
+  webhookSecret: string;
 };
 
 function parseJson(raw: string): unknown {
@@ -73,13 +73,13 @@ function parseProductIds(raw: string | undefined): Record<string, string> | null
 export function paymentsConfig(): PaymentsConfig | null {
   const env = serverEnv();
   const productIds = parseProductIds(env.PAYMENT_PRODUCT_IDS);
-  if (!env.PAYMENT_API_KEY || !env.PAYMENT_STORE_ID || !productIds) return null;
+  if (!env.PAYMENT_API_KEY || !env.PAYMENT_STORE_ID || !env.PAYMENT_WEBHOOK_SECRET || !productIds) return null;
 
   return {
     apiKey: env.PAYMENT_API_KEY,
     storeId: env.PAYMENT_STORE_ID,
     productIds,
-    webhookSecret: env.PAYMENT_WEBHOOK_SECRET ?? null,
+    webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
   };
 }
 

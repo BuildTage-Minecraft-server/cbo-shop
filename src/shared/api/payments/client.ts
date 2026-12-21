@@ -1,6 +1,7 @@
 import "server-only";
 import type { PaymentsConfig } from "@/shared/config/env";
 import { requestPayment, verifyNotification } from "./contract";
+import type { NotificationOutcome } from "./contract";
 import { createOrderId, readOrderId } from "./order";
 
 export type CheckoutInput = {
@@ -14,7 +15,7 @@ export type CheckoutInput = {
 
 export type PaymentNotification = {
   paymentId: string;
-  paid: boolean;
+  outcome: NotificationOutcome;
   packId: string | null;
   playerUuid: string | null;
   amountKopecks: number;
@@ -49,7 +50,7 @@ export function parseNotification(
   const order = readOrderId(verified.orderId);
   return {
     paymentId: verified.paymentId,
-    paid: verified.paid,
+    outcome: verified.outcome,
     packId: order?.packId ?? null,
     playerUuid: order?.playerUuid ?? null,
     amountKopecks: verified.amountKopecks,

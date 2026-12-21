@@ -83,7 +83,7 @@ sequenceDiagram
 
 The payment request names the GoDonate catalog product of the pack, and GoDonate takes the price from its own catalog. The order id of every checkout is `<nonce>_<pack>_<player uuid>` and is sent as the external order id, so the shop needs no table of pending orders. The webhook only trusts a notification that passes verification, and only a paid notification credits anything. The paid amount is checked against the shop's own catalog price before crediting.
 
-The provider contract lives in `shared/api/payments/contract.ts`. Payment creation is implemented against the GoDonate API, while the notification verification is not yet. Until it is, the webhook answers `501` and live API keys are refused, so a real payment can never be taken without being credited. Sandbox keys (`gd_test_`) work normally.
+The provider contract lives in `shared/api/payments/contract.ts`. A notification is accepted only when the HMAC-SHA256 of its raw body, sent in the `X-GoDonate-Signature` header, matches the webhook secret. Only a `payment.captured` event of the configured store with a real payment credits anything. Test payments made with a sandbox key are acknowledged and never credited, and events of other stores or other kinds are ignored.
 
 With a database configured, each payment is claimed in the `processed_payments` ledger before crediting, so concurrent or repeated notifications credit it once and a failed credit releases the claim. The game server must stay idempotent on the payment id as well. A failed credit answers with a non-2xx status, so the provider can retry the notification.
 
@@ -107,7 +107,7 @@ After the payment the buyer returns to `/payment/result`. The page does not trus
 | `PAYMENT_API_KEY` | for payments | GoDonate API key. A `gd_test_` key uses the sandbox |
 | `PAYMENT_STORE_ID` | for payments | Id of the GoDonate store, taken from the address of its dashboard page |
 | `PAYMENT_PRODUCT_IDS` | for payments | JSON object that maps pack ids to GoDonate product ids, for example `{"pack-100":"<uuid>"}` |
-| `PAYMENT_WEBHOOK_SECRET` | for notifications | Secret used to verify payment notifications |
+| `PAYMENT_WEBHOOK_SECRET` | for payments | Webhook secret from the GoDonate dashboard, the `whsec_` value |
 | `GAME_API_URL` | for crediting | Base URL of the game server credit API |
 | `GAME_API_TOKEN` | for crediting | Bearer token for the game server credit API |
 | `GAME_PROFILE_ENABLED` | no | `true` shows in-game statistics on the profile page. It needs `GAME_API_URL`, `GAME_API_TOKEN` and the profile endpoint from the [game server contract](#profile-statistics) |

@@ -3,7 +3,7 @@ import { findPack } from "@/entities/currency-pack";
 import { recordCommission } from "@/entities/partner";
 import { claimPayment, markPaymentCredited, releasePayment } from "@/entities/payment";
 import { creditCurrency } from "@/shared/api/game-server";
-import { NotImplementedError, parseNotification } from "@/shared/api/payments";
+import { parseNotification } from "@/shared/api/payments";
 import type { PaymentNotification } from "@/shared/api/payments";
 import { paymentsConfig } from "@/shared/config/env";
 import { BodyTooLargeError, readBodyText } from "@/shared/lib/read-body";
@@ -27,22 +27,15 @@ export async function handlePaymentNotification(request: Request): Promise<Respo
     return new Response(null, { status: error instanceof BodyTooLargeError ? 413 : 400 });
   }
 
-  let notification: PaymentNotification | null;
-  try {
-    notification = parseNotification(credentials, body, request.headers);
-  } catch (error) {
-    if (error instanceof NotImplementedError) {
-      console.error(error.message);
-      return new Response(null, { status: 501 });
-    }
-    console.error("Failed to verify a payment notification", error);
-    return new Response(null, { status: 400 });
-  }
-
+  const notification: PaymentNotification | null = parseNotification(credentials, body, request.headers);
   if (!notification) {
     return new Response(null, { status: 401 });
   }
-  if (!notification.paid) {
+  if (notification.outcome === "test") {
+    console.info("Test payment was not credited", notification.paymentId);
+    return acknowledge();
+  }
+  if (notification.outcome !== "paid") {
     return acknowledge();
   }
 
