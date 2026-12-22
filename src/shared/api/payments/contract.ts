@@ -28,6 +28,7 @@ export type PaymentRequest = {
   packId: string;
   playerUuid: string;
   playerName: string;
+  email: string;
   productId: string;
   productName: string;
   amountRub: number;
@@ -78,7 +79,7 @@ export async function requestPayment(config: PaymentsConfig, request: PaymentReq
       amountCents: priceCents,
       currency: CURRENCY,
       items: [{ productId: request.productId, name: request.productName, priceCents, quantity: 1 }],
-      customer: { nickname: request.playerName },
+      customer: { nickname: request.playerName, email: request.email },
       externalOrderId: request.orderId,
       metadata: { packId: request.packId, playerUuid: request.playerUuid },
       returnUrl: request.returnUrl,

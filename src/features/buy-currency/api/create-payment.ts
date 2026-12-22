@@ -13,6 +13,7 @@ import { siteUrl } from "@/shared/config/site-url";
 import type { BuyState } from "../model/state";
 
 const schema = z.object({ packId: z.string().min(1) });
+const emailSchema = z.string().trim().email().max(254);
 
 export async function createPaymentAction(_previous: BuyState, formData: FormData): Promise<BuyState> {
   const session = await getSession();
@@ -24,6 +25,11 @@ export async function createPaymentAction(_previous: BuyState, formData: FormDat
   const pack = parsed.success ? findPack(parsed.data.packId) : undefined;
   if (!pack) {
     return { error: "Пакет не найден. Обновите страницу и попробуйте снова." };
+  }
+
+  const email = emailSchema.safeParse(formData.get("email"));
+  if (!email.success) {
+    return { error: "Укажите корректный email: на него придёт чек." };
   }
 
   await attributeReferral(session.uuid);
@@ -39,6 +45,7 @@ export async function createPaymentAction(_previous: BuyState, formData: FormDat
       amountRub: pack.priceRub,
       productName: `${siteConfig.name}: игровая валюта, ${pack.amount} ед.`,
       playerName: session.name,
+      email: email.data,
       packId: pack.id,
       playerUuid: session.uuid,
       returnUrl: `${siteUrl()}${routes.paymentResult}`,

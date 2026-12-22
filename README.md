@@ -81,7 +81,7 @@ sequenceDiagram
     S-->>R: 200 OK
 ```
 
-The payment request names the GoDonate catalog product of the pack, and GoDonate takes the price from its own catalog. The order id of every checkout is `<nonce>_<pack>_<player uuid>` and is sent as the external order id, so the shop needs no table of pending orders. The webhook only trusts a notification that passes verification, and only a paid notification credits anything. The paid amount is checked against the shop's own catalog price before crediting.
+The buyer's email is asked on the shop page, because GoDonate sends the receipt to it. The shop passes it on in the payment request and does not store it. The payment request names the GoDonate catalog product of the pack, and GoDonate takes the price from its own catalog. The order id of every checkout is `<nonce>_<pack>_<player uuid>` and is sent as the external order id, so the shop needs no table of pending orders. The webhook only trusts a notification that passes verification, and only a paid notification credits anything. The paid amount is checked against the shop's own catalog price before crediting.
 
 The provider contract lives in `shared/api/payments/contract.ts`. A notification is accepted only when the HMAC-SHA256 of its raw body, sent in the `X-GoDonate-Signature` header, matches the webhook secret. Only a `payment.captured` event of the configured store with a real payment credits anything. Test payments made with a sandbox key are acknowledged and never credited, and events of other stores or other kinds are ignored.
 

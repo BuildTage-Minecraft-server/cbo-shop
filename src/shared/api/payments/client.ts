@@ -8,6 +8,7 @@ export type CheckoutInput = {
   amountRub: number;
   productName: string;
   playerName: string;
+  email: string;
   packId: string;
   playerUuid: string;
   returnUrl: string;
@@ -32,6 +33,7 @@ export async function createCheckoutUrl(config: PaymentsConfig, input: CheckoutI
     packId: input.packId,
     playerUuid: input.playerUuid,
     playerName: input.playerName,
+    email: input.email,
     productId,
     productName: input.productName,
     amountRub: input.amountRub,
